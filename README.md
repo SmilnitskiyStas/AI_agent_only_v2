@@ -17,7 +17,7 @@
   agents/       16 файлів — по одному на роль, без YAML frontmatter (прозові persona-документи)
   skills/       2 auto-discovered SKILL.md (з frontmatter) + 12 доменних папок з flat-файлами (без frontmatter)
   commands/     23 slash-команди — 16 persona-команд 1:1 з агентами + 7 generic (create-page, review-code, fix-bug, ...)
-  templates/    9 fill-in-the-blank шаблонів — 5 процесних (task-log, handoff, bug-report, review, decision) + 4 контентних (case-study, service-page, blog-post, industry-page)
+  templates/    10 fill-in-the-blank шаблонів — 5 процесних (task-log, handoff, bug-report, review, decision) + 4 контентних (case-study, service-page, blog-post, industry-page) + 1 doc-скелет (known-issues)
 CLAUDE.template.md   шаблон кореневого CLAUDE.md для нового проєкту — сюди копіюються Multi-Agent Workflow правила
 ```
 
@@ -71,7 +71,7 @@ CLAUDE.template.md   шаблон кореневого CLAUDE.md для ново
    - `{BRAND_NAME}`, `{DOMAIN}` тощо, де трапляються в змісті агентів/skills (успадковані з прикладу digital-studio портфоліо) — або замінити на власні бренд-змінні, або прибрати, якщо не актуально для вашого типу проєкту.
 4. Прибрати з ростеру ролі, які не потрібні цьому проєкту (наприклад, суто внутрішньому інструменту навряд чи потрібні `cro-specialist`/`copywriter`/`seo-specialist`) — видалити відповідний `.claude/agents/{role}.md`, `.claude/commands/{role}.md` і `.claude/skills/{role-domain}/`, і прибрати рядок з Agent→Task таблиці в `CLAUDE.md`. Обов'язково прибрати один із двох варіантів backend-шару: або `fullstack-developer`, або пару `backend-developer`+`database-engineer` — тримати обидва одночасно в одному проєкті не має сенсу (див. виноску ¹ вище).
 5. За потреби додати ролі, яких тут узагалі немає (наприклад `mobile-developer` для проєктів з окремим мобільним застосунком) — за тим самим шаблоном: `# Agent: [Name]` → `## Role` → `## Responsibilities` → `## Context to Load` → доменні секції → `## Skills to Use`.
-6. Створити порожні `.claude/docs/`, `.claude/tasks/{backlog,current,done,blocked}.md`, `.claude/logs/{tasks,handoffs,reviews,daily}/` — і засіяти `backlog.md` початковими задачами зі свого spec-документа (це робота `project-architect` на першому запуску).
+6. Створити порожні `.claude/docs/`, `.claude/tasks/{backlog,current,done,blocked}.md`, `.claude/logs/{tasks,handoffs,reviews,daily}/` — і засіяти `backlog.md` початковими задачами зі свого spec-документа (це робота `project-architect` на першому запуску). Для `.claude/docs/known-issues.md` — скопіювати готовий скелет `.claude/templates/known-issues-doc-template.md`, не створювати з нуля.
 7. Додати `.claude/settings.local.json` під реальні команди свого проєкту (`npm run typecheck/lint/build/test` тощо).
 
 ---
@@ -83,4 +83,5 @@ CLAUDE.template.md   шаблон кореневого CLAUDE.md для ново
 - **Ворота уточнення перед spawn.** Якщо задача вимагає продуктового/UX/пріоритетного рішення, яке може ухвалити тільки людина — питати до spawn, а не здогадуватись. Якщо агент під час роботи натрапляє на нерозв'язне питання — зупиняється й повертає результат замість здогадки.
 - **7-крокова процедура агента:** завантажити контекст (`CLAUDE.md` → spec → `docs/` → `tasks/current.md`) → перевірити залежності → реалізувати тільки свою відповідальність → task log → handoff за потреби → оновити статус задачі → оновити `docs/`, якщо змінилась архітектура.
 - **Handoff при блокері йде до `project-manager`**, а не напряму до наступного агента в ланцюжку — так задача не губиться.
+- **Агенти вчаться на своїх помилках, а не лише в межах поточної розмови.** Кожен виправлений баг фіксується в `.claude/docs/known-issues.md` з `Root cause` + `Prevention` (`.claude/skills/workflow/resolve-known-issue.md`), і цей файл — обов'язкове читання для БУДЬ-ЯКОГО агента перед стартом БУДЬ-ЯКОЇ задачі (`context-loader.md`, крок "Always"). Це свідомо виправляє слабке місце попереднього патерну: там існував аналогічний `.claude/memory/lessons-learned.md`, але жоден агент і жоден workflow-крок на нього фактично не посилався — файл існував, але ніхто його не читав, тож накопичені уроки не впливали на майбутню роботу.
 - Без YAML `tools`/`model` frontmatter на агентах і командах — розмежування ролей тримається на прозі (Responsibilities/Rules/Guardrails/Skills to Use), а не на нативному permission-механізмі Claude Code. Якщо потрібне реальне обмеження інструментів — додається окремо через `settings.local.json` чи нативний `tools:` в agent-файлі.

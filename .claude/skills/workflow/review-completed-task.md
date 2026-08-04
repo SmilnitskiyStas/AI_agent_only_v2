@@ -37,6 +37,7 @@
 ### Documentation
 - `.claude/docs/*` оновлено, якщо змінилась архітектура, доменна модель чи SEO-мапа
 - Task log створено в `.claude/logs/tasks/`
+- **Якщо задача включала виправлення неочікуваної помилки** (не тривіальний typo) — `.claude/docs/known-issues.md` має запис із заповненими `Root cause` і `Prevention`, не лише `Resolution` (`.claude/skills/workflow/resolve-known-issue.md`). Без цього задача не переходить у `done`.
 
 ## Review Log Location
 `.claude/logs/reviews/TASK-ID_YYYY-MM-DD_review.md`

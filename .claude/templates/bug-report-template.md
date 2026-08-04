@@ -30,3 +30,8 @@
 
 ## Fix
 [How it was resolved, if resolved]
+
+## Prevention
+[Concrete rule/check/pattern so this doesn't recur — not "be more careful."
+When resolved, copy Root cause + this section into `.claude/docs/known-issues.md`
+(see `.claude/skills/workflow/resolve-known-issue.md`).]

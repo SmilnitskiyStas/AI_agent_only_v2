@@ -125,7 +125,9 @@ src/
 
 ## Документація
 
-`.claude/docs/` — living-документація, оновлює `documentation-writer` після кожної завершеної задачі. Типовий набір: `architecture.md`, `domain-model.md`, `content-model.md`, `api-contracts.md`, `database-schema.md`, `frontend-structure.md`, `fullstack-structure.md`, `seo-map.md`, `integrations.md`, `decisions.md`, `known-issues.md`, `glossary.md`. Створюється порожнім (скелети з `**Owner:**`/`**Updated:**` шапкою) при старті проєкту — не входить у цю бібліотеку, бо це стан конкретного проєкту, а не перевикористовуваний контент.
+`.claude/docs/` — living-документація, оновлює `documentation-writer` після кожної завершеної задачі. Типовий набір: `architecture.md`, `domain-model.md`, `content-model.md`, `api-contracts.md`, `database-schema.md`, `frontend-structure.md`, `fullstack-structure.md`, `seo-map.md`, `integrations.md`, `decisions.md`, `known-issues.md`, `glossary.md`. Створюється порожнім (скелети з `**Owner:**`/`**Updated:**` шапкою) при старті проєкту — не входить у цю бібліотеку, бо це стан конкретного проєкту, а не перевикористовуваний контент. Виняток формату — `known-issues.md`: скопіювати як старт `.claude/templates/known-issues-doc-template.md`.
+
+**`known-issues.md` читає кожен агент перед стартом будь-якої задачі** (не лише documentation-writer/qa-engineer) — розділ "Resolved Issues" фіксує не тільки що виправлено, а `Root cause` і `Prevention`, щоб та сама помилка не повторилась. Обов'язково для будь-якого агента, що виправив реальний баг (`.claude/skills/workflow/resolve-known-issue.md`), не лише для qa-engineer.
 
 Кореневі документи для людей (за потреби, теж веде `documentation-writer`): `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `TESTING.md`, `DEPLOYMENT.md` і інші, релевантні типу проєкту.
 
