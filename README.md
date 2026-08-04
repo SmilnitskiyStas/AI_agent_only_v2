@@ -14,9 +14,9 @@
 
 ```
 .claude/
-  agents/       14 файлів — по одному на роль, без YAML frontmatter (прозові persona-документи)
-  skills/       2 auto-discovered SKILL.md (з frontmatter) + 10 доменних папок з flat-файлами (без frontmatter)
-  commands/     21 slash-команда — 14 persona-команд 1:1 з агентами + 7 generic (create-page, review-code, fix-bug, ...)
+  agents/       16 файлів — по одному на роль, без YAML frontmatter (прозові persona-документи)
+  skills/       2 auto-discovered SKILL.md (з frontmatter) + 12 доменних папок з flat-файлами (без frontmatter)
+  commands/     23 slash-команди — 16 persona-команд 1:1 з агентами + 7 generic (create-page, review-code, fix-bug, ...)
   templates/    9 fill-in-the-blank шаблонів — 5 процесних (task-log, handoff, bug-report, review, decision) + 4 контентних (case-study, service-page, blog-post, industry-page)
 CLAUDE.template.md   шаблон кореневого CLAUDE.md для нового проєкту — сюди копіюються Multi-Agent Workflow правила
 ```
@@ -27,7 +27,7 @@ CLAUDE.template.md   шаблон кореневого CLAUDE.md для ново
 
 ---
 
-## Ростер агентів (14)
+## Ростер агентів (16)
 
 | Агент | Зона відповідальності |
 |---|---|
@@ -37,7 +37,9 @@ CLAUDE.template.md   шаблон кореневого CLAUDE.md для ново
 | `security-reviewer` | Аудит форм/auth/secrets. Тільки рев'ю, не виправляє. |
 | `devops-engineer` | CI/CD, хостинг, env vars, deployment. |
 | `frontend-developer` | Сторінки, секції, компоненти, форми, i18n, theming. |
-| `fullstack-developer` | Server Actions/API, модель даних, email, контент-шар. |
+| `fullstack-developer` | Server Actions/API, модель даних, email, контент-шар — для проєктів з легким backend, колокованим із фронтендом. |
+| `backend-developer`¹ | Окремий backend-сервіс: API endpoints, service-шар, інтеграції — альтернатива `fullstack-developer` для важчого/окремого backend. |
+| `database-engineer`¹ | Схема БД, міграції, індекси, продуктивність запитів — альтернатива `fullstack-developer` для великої/складної моделі даних. |
 | `product-designer` | Позиціонування, IA, sitemap, контент-модель, візуальний напрям (Discovery). |
 | `ui-ux-designer` | Design tokens, візуальні specs компонентів, theme, motion (Design foundation). |
 | `seo-specialist` | Технічне SEO, structured data, keyword-стратегія, блог-таксономія. |
@@ -46,7 +48,11 @@ CLAUDE.template.md   шаблон кореневого CLAUDE.md для ново
 | `qa-engineer` | Unit/component/e2e/SEO тести, крос-браузер, Lighthouse-пороги. |
 | `accessibility-specialist` | WCAG-аудит дизайну й реалізації. |
 
-Не кожен новий проєкт потребує всі 14 — див. "Як адаптувати" нижче.
+¹ `backend-developer`/`database-engineer` — **не додаткові до** `fullstack-developer`, а **альтернатива йому**. Використовувати один із двох варіантів залежно від проєкту:
+- легкий backend, колокований із фронтендом (Server Actions/route handlers, невелика модель даних) → лише `fullstack-developer`;
+- окремий backend-сервіс і/або велика/складна модель даних → `backend-developer` + `database-engineer` замість `fullstack-developer` (видалити `fullstack-developer.md`/`fullstack.md`/`skills/fullstack/` з активного ростеру проєкту, якщо обрано цей варіант).
+
+Не кожен новий проєкт потребує всі 16 — див. "Як адаптувати" нижче.
 
 ## Дворівнева система skills
 
@@ -63,8 +69,8 @@ CLAUDE.template.md   шаблон кореневого CLAUDE.md для ново
    - `{PROJECT_NAME}` → назва нового проєкту;
    - `{PROJECT_SPEC}` → назва вашого master-spec файлу (наприклад `PROJECT_PROMPT.md`, `v1-spec.md`, `SPEC.md`);
    - `{BRAND_NAME}`, `{DOMAIN}` тощо, де трапляються в змісті агентів/skills (успадковані з прикладу digital-studio портфоліо) — або замінити на власні бренд-змінні, або прибрати, якщо не актуально для вашого типу проєкту.
-4. Прибрати з ростеру ролі, які не потрібні цьому проєкту (наприклад, суто внутрішньому інструменту навряд чи потрібні `cro-specialist`/`copywriter`/`seo-specialist`) — видалити відповідний `.claude/agents/{role}.md`, `.claude/commands/{role}.md` і `.claude/skills/{role-domain}/`, і прибрати рядок з Agent→Task таблиці в `CLAUDE.md`.
-5. За потреби додати ролі, яких тут немає (наприклад `backend-developer`/`database-engineer`/`mobile-developer` для проєктів з окремим бекендом чи мобільним застосунком) — за тим самим шаблоном: `# Agent: [Name]` → `## Role` → `## Responsibilities` → `## Context to Load` → доменні секції → `## Skills to Use`.
+4. Прибрати з ростеру ролі, які не потрібні цьому проєкту (наприклад, суто внутрішньому інструменту навряд чи потрібні `cro-specialist`/`copywriter`/`seo-specialist`) — видалити відповідний `.claude/agents/{role}.md`, `.claude/commands/{role}.md` і `.claude/skills/{role-domain}/`, і прибрати рядок з Agent→Task таблиці в `CLAUDE.md`. Обов'язково прибрати один із двох варіантів backend-шару: або `fullstack-developer`, або пару `backend-developer`+`database-engineer` — тримати обидва одночасно в одному проєкті не має сенсу (див. виноску ¹ вище).
+5. За потреби додати ролі, яких тут узагалі немає (наприклад `mobile-developer` для проєктів з окремим мобільним застосунком) — за тим самим шаблоном: `# Agent: [Name]` → `## Role` → `## Responsibilities` → `## Context to Load` → доменні секції → `## Skills to Use`.
 6. Створити порожні `.claude/docs/`, `.claude/tasks/{backlog,current,done,blocked}.md`, `.claude/logs/{tasks,handoffs,reviews,daily}/` — і засіяти `backlog.md` початковими задачами зі свого spec-документа (це робота `project-architect` на першому запуску).
 7. Додати `.claude/settings.local.json` під реальні команди свого проєкту (`npm run typecheck/lint/build/test` тощо).
 

@@ -88,7 +88,9 @@ src/
 | Тип задачі | Агент |
 |---|---|
 | Нова сторінка / секція / компонент | `frontend-developer` |
-| Server Action / route handler / модель даних / міграція | `fullstack-developer` |
+| Server Action / route handler / модель даних / міграція (легкий, колокований backend) | `fullstack-developer` |
+| API endpoint / service-шар окремого backend-сервісу _(альтернатива fullstack-developer — обрати один з двох варіантів, не обидва)_ | `backend-developer` |
+| Схема БД / міграція / індекси для великої-складної моделі даних _(альтернатива fullstack-developer — обрати один з двох варіантів, не обидва)_ | `database-engineer` |
 | Архітектурне рішення / ADR / декомпозиція вимог на задачі | `project-architect` |
 | Ведення задач / backlog / handoff-координація / daily summary | `project-manager` |
 | Оновлення `.claude/docs/*` або кореневої документації | `documentation-writer` |
