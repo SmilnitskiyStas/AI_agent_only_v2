@@ -32,6 +32,10 @@ produces:
 
 handoff_targets:
   - project-architect
+  - requirements-analyst
+  - project-researcher
+  - context-manager
+  - review-orchestrator
 
 tools: [read, search, edit]
 skills:

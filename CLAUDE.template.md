@@ -79,18 +79,18 @@ Opus", "do not spawn reviewer".
 
 | Тип задачі | Агент |
 |---|---|
-| Класифікація запиту, вибір агента/tier | `task-intake` *(Phase 4)* |
-| Уточнення неоднозначних вимог (`grill-me`) | `requirements-analyst` *(Phase 4)* |
-| Пошук релевантного коду/патернів/контрактів | `project-researcher` / native `Explore` *(Phase 4)* |
-| Збірка minimum-sufficient контексту | `context-manager` *(Phase 4)* |
+| Класифікація запиту, вибір агента/tier | `task-intake` |
+| Уточнення неоднозначних вимог (`grill-me`) | `requirements-analyst` |
+| Пошук релевантного коду/патернів/контрактів | `project-researcher` / native `Explore` |
+| Збірка minimum-sufficient контексту | `context-manager` |
 | Архітектурне рішення / ADR / декомпозиція спеку | `project-architect` |
 | Backlog / статуси / handoff-координація / daily | `project-manager` |
-| Які review потрібні на зміну | `review-orchestrator` *(Phase 4)* |
+| Які review потрібні на зміну | `review-orchestrator` |
 | Сторінка / секція / компонент / форма / i18n / theming | `frontend-developer` |
 | Server Action / route handler / легкий колокований backend | `fullstack-developer` |
 | API endpoint / service-шар окремого backend-сервісу¹ | `backend-developer` |
 | Схема БД / міграції / індекси для великої моделі даних¹ | `database-engineer` |
-| Мобільний застосунок (RN/Expo, offline, push) | `mobile-developer` *(Phase 4)* |
+| Мобільний застосунок (RN/Expo, offline, push) | `mobile-developer` |
 | CI/CD / хостинг / env / деплой | `devops-engineer` |
 | Тести (unit/e2e/SEO), крос-браузер, Lighthouse-пороги | `qa-engineer` |
 | Аудит безпеки форм / auth / secrets (тільки рев'ю) | `security-reviewer` |
