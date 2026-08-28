@@ -1,87 +1,197 @@
 # AI Agent Only
 
-Перевикористовувана бібліотека Claude Code multi-agent інфраструктури: агенти, skills, команди й templates, зібрані так, щоб їх можна було скопіювати в новий проєкт і за лічені хвилини мати робочу систему з чіткими зонами відповідальності — замість того, щоб будувати її з нуля щоразу.
+**Portable engineering operating system for coding agents.** Одна бібліотека ролей,
+skills, workflow-правил і artifact-конвенцій — виконується як у Claude Code, так і в
+Codex CLI (і в майбутніх runtime) без переписування логіки ролей.
 
-Створена як generic-дистиляція реального, перевіреного в роботі патерну (агенти для digital product studio: сайти, SaaS, CRM/ERP, мобільні застосунки, AI-рішення) — усі проєктно-специфічні деталі (назва проєкту, конкретний spec-файл, номери секцій, ID задач) замінені на плейсхолдери.
+Це не бібліотека промптів для одного інструмента. Ролі, skills, workflow і artifacts
+належать **системі**; Claude Code й Codex — лише runtime, у яких вони виконуються.
 
-## Що це не є
-
-Це не готовий проєкт і не CMS/framework. Тут немає застосункового коду. Це — методологія й контент: хто за що відповідає, які кроки виконує, за яким шаблоном оформлює результат.
-
----
-
-## Структура репозиторію
-
-```
-.claude/
-  agents/       16 файлів — по одному на роль, без YAML frontmatter (прозові persona-документи)
-  skills/       2 auto-discovered SKILL.md (з frontmatter) + 12 доменних папок з flat-файлами (без frontmatter)
-  commands/     23 slash-команди — 16 persona-команд 1:1 з агентами + 7 generic (create-page, review-code, fix-bug, ...)
-  templates/    10 fill-in-the-blank шаблонів — 5 процесних (task-log, handoff, bug-report, review, decision) + 4 контентних (case-study, service-page, blog-post, industry-page) + 1 doc-скелет (known-issues)
-CLAUDE.template.md   шаблон кореневого CLAUDE.md для нового проєкту — сюди копіюються Multi-Agent Workflow правила
-```
-
-## Чого тут свідомо немає
-
-`.claude/docs/`, `.claude/tasks/`, `.claude/logs/`, `.claude/settings.local.json` — це стан конкретного проєкту (прийняті рішення, реальний backlog, реальні логи), а не перевикористовуваний контент. Створюються заново в кожному нoвому проєкті (агенти самі це роблять під час роботи — `documentation-writer` веде `docs/`, `project-manager` веде `tasks/`).
+> Модернізація з v1 (Claude-only прозові persona-файли). Історія й обґрунтування:
+> [`AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md`](AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md),
+> [`MIGRATION.md`](MIGRATION.md), [`MIGRATION_AUDIT.md`](MIGRATION_AUDIT.md).
 
 ---
 
-## Ростер агентів (16)
+## Структура
 
-| Агент | Зона відповідальності |
+```
+agents/            SOURCE OF TRUTH — 22 ролі (control/ engineering/ product/ documentation/)
+skills/            SOURCE — 68 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
+workflow/          vendor-neutral правила: model routing, task lifecycle, DAG, context,
+                   handoff, artifacts, interaction gate, review, escalation, human gates
+schemas/           JSON Schema для agent / task / handoff / artifact / context-package / review
+templates/         скелети: agent, task, task-log, handoff, artifact, adr, requirements, ...
+adapters/
+  claude/          -> .claude/agents/*.md, .claude/skills/*/SKILL.md   (+ model-map.yaml)
+  codex/           -> .codex/agents/*.toml, AGENTS.md roster           (+ model-map.yaml)
+  COMPATIBILITY.md перевірена матриця можливостей обох runtime
+scripts/           sync-agents · validate-config · doctor · report-agent-usage  (Node ≥18, 0 deps)
+.claude/  .codex/  GENERATED adapter output (+ .claude/commands/ — 7 hand-maintained)
+.ai/               vendor-neutral RUNTIME STATE convention (artifacts, memory, logs)
+CLAUDE.template.md  AGENTS.template.md
+```
+
+**Джерело істини — `agents/` і `skills/`.** `.claude/` і `.codex/` генеруються; редагувати
+їх напряму не можна (мають header `GENERATED — DO NOT EDIT`).
+
+---
+
+## Швидкий старт
+
+```bash
+node scripts/doctor.mjs           # перевірити середовище (claude, codex, версії, конфіг)
+node scripts/sync-agents.mjs      # згенерувати .claude/ і .codex/ зі спільних джерел
+node scripts/validate-config.mjs  # перевірити схему й крос-посилання (non-zero при помилці)
+```
+
+### Claude Code
+
+1. `node scripts/sync-agents.mjs`
+2. Скопіювати в проєкт: `.claude/agents/`, `.claude/skills/`, `.claude/commands/`,
+   а також `workflow/`, `schemas/`, `templates/`.
+3. `CLAUDE.template.md` → `CLAUDE.md`; заповнити секцію "Проєкт", обрати stack pack і
+   варіант backend-шару.
+4. `claude` — субагенти доступні автоматично; делегування за `description`, або явно
+   `@backend-developer` / "use the backend-developer subagent".
+
+### Codex CLI
+
+1. `node scripts/sync-agents.mjs`
+2. Скопіювати `.codex/agents/` + `workflow/`, `schemas/`, `templates/`.
+3. `AGENTS.template.md` → `AGENTS.md` (лишити маркери `<!-- roster:start/end -->` —
+   ростер синхронізується автоматично). У `config.toml`: `[agents]` `enabled = true`.
+4. `codex` — ролі через `.codex/agents/*.toml`; складні паралельні задачі розбиваються
+   на субагентів (`multi_agent`).
+
+---
+
+## Model tiers
+
+Спільний шар ніколи не називає конкретну модель — лише tier:
+
+| Tier | Для чого | Claude | Codex |
+|---|---|---|---|
+| `cheap` | routing, PM, discovery, summarization, mechanical edits, класифікація | `haiku` | `gpt-5.6-luna` |
+| `standard` | звичайний coding, frontend, backend, tests, normal review | `sonnet` | `gpt-5.6-terra` |
+| `reasoning` | архітектура, hard debugging, security-design, міграції, concurrency, offline sync | `opus` | `gpt-5.6-sol` |
+
+Резолвинг — тільки в `adapters/<runtime>/model-map.yaml`. Головне правило:
+**найдешевший tier, який стабільно виконує задачу.** Router підвищує за ризиком, знижує
+для тривіальних задач; ручна вказівка користувача має пріоритет.
+Деталі — [`workflow/model-routing.md`](workflow/model-routing.md).
+
+---
+
+## Як працює routing
+
+```
+запит → task-intake (класифікація: type/complexity/risk/ambiguity/tier)
+         ├─ ambiguity/risk високі → requirements-analyst (grill-me → READY | NEEDS_HUMAN_INPUT)
+         ├─ незнайома область     → project-researcher / native Explore (read-only)
+         ├─ architecture impact   → project-architect (ADR)
+         └─ інакше → одразу до агента-власника, найдешевший tier
+
+реалізація → context-manager (minimum-sufficient context package)
+           → агент виконує ЛИШЕ свою відповідальність
+           → task log → handoff (блокер → project-manager)
+           → review-orchestrator (які review потрібні) → незалежний reviewer
+           → human gate на critical/irreversible
+```
+
+Routing **пропорційний задачі**: "зміни колір кнопки" не запускає
+requirements→research→architect→PM→QA→security→review→docs
+([`workflow/`](workflow/), spec §77).
+
+---
+
+## Artifacts, DAG, handoffs, human gates
+
+- **Artifacts** ([`workflow/artifact-policy.md`](workflow/artifact-policy.md)) — агенти
+  обмінюються версійованими результатами через `.ai/artifacts/**`
+  (`API_CONTRACT`, `DATA_SCHEMA`, `UI_SPEC`, `RESEARCH_REPORT`, ...). Frontend будує
+  проти contract-артефакту, не чекаючи завершення backend.
+- **Task DAG** ([`workflow/task-dag.md`](workflow/task-dag.md)) — задачі залежать від
+  артефактів (`requires_artifacts`), а не тільки від інших задач. Vertical slices.
+- **Interaction Gate** ([`workflow/agent-communication-policy.md`](workflow/agent-communication-policy.md))
+  — cross-agent запити перевіряються (відповідь уже в артефакті/доках? блокуюче?
+  правильний адресат?) → `ALLOW | REJECT | REDIRECT`.
+- **Handoffs** ([`workflow/handoff-policy.md`](workflow/handoff-policy.md)) — блокер
+  завжди йде через `project-manager`.
+- **Review** ([`workflow/review-policy.md`](workflow/review-policy.md)) — reviewer ≠
+  сесія-імплементатор; ліміт autonomous fix-циклів (2), далі human review.
+- **Human gates** ([`workflow/human-gates.md`](workflow/human-gates.md)) — destructive
+  migration, prod data deletion, architecture replacement, auth/security boundary,
+  secrets, payment flow, legal — завжди явне підтвердження людини.
+
+---
+
+## Як створити нового агента
+
+```
+1.  cp templates/agent-template.md agents/<category>/<id>.md
+2.  id (kebab-case, = ім'я файлу), category, version
+3.  summary — одне речення (живить auto-delegation)
+4.  responsibilities — вузький набір; must_not — жорсткі guardrails
+5.  default_model_tier + allowed_model_tiers
+6.  risk_escalation — лише ризики, що змінюють tier
+7.  required_context — іменовані зрізи (не шляхи)
+8.  produces — code/tests/task-log + типи артефактів
+9.  skills — id під skills/  (workflow/create-adr тощо)
+10. handoff_targets — тільки наявні агент-id
+11. tools — capability-назви (read/search/edit/shell/...) або пропустити
+12. body — project/stack-agnostic інструкція; правила — посиланням на workflow/*
+13. node scripts/validate-config.mjs
+14. node scripts/sync-agents.mjs  → перевірити .claude/agents/<id>.md і .codex/agents/<id>.toml
+```
+
+## Як створити новий skill
+
+```
+1.  mkdir skills/<domain>/<slug> && $EDITOR skills/<domain>/<slug>/SKILL.md
+2.  frontmatter: name (унікальний slug), description (trigger-shaped: "Use when ...")
+3.  розділи: When · Steps · Validation · Escalation
+4.  одна компетенція; не дублювати engineering-standards
+5.  послатися на нього з agents/<...>.md `skills:` за потреби
+6.  node scripts/sync-agents.mjs && node scripts/validate-config.mjs
+```
+
+---
+
+## Project state (не в бібліотеці)
+
+`.claude/docs/`, `.claude/tasks/`, `.claude/logs/`, `.ai/artifacts/`, `.ai/memory/` —
+стан конкретного проєкту, створюється під час роботи, **не комітиться назад**. У memory
+потрапляє лише підтверджене кодом / рішенням людини / accepted ADR / завершеною задачею
+(spec §33). `.ai/memory/known-issues.md` читається **retrieval-ом** за областю, не
+цілком.
+
+---
+
+## Метрики
+
+`node scripts/report-agent-usage.mjs` — з task-логів зводить per agent/tier: кількість
+задач, retry %, human-fix %, review findings. Ціль — знайти найдешевший tier, що
+стабільно дає потрібну якість (spec §48). Точна вартість токенів не потрібна.
+
+---
+
+## Troubleshooting
+
+| Симптом | Дія |
 |---|---|
-| `project-architect` | Архітектурні рішення, ADR, декомпозиція спеку на задачі. Не пише бізнес-код. |
-| `project-manager` | Backlog, статуси задач, handoff-координація, daily summary. |
-| `documentation-writer` | Живі `.claude/docs/*` і кореневі документи для людей. |
-| `security-reviewer` | Аудит форм/auth/secrets. Тільки рев'ю, не виправляє. |
-| `devops-engineer` | CI/CD, хостинг, env vars, deployment. |
-| `frontend-developer` | Сторінки, секції, компоненти, форми, i18n, theming. |
-| `fullstack-developer` | Server Actions/API, модель даних, email, контент-шар — для проєктів з легким backend, колокованим із фронтендом. |
-| `backend-developer`¹ | Окремий backend-сервіс: API endpoints, service-шар, інтеграції — альтернатива `fullstack-developer` для важчого/окремого backend. |
-| `database-engineer`¹ | Схема БД, міграції, індекси, продуктивність запитів — альтернатива `fullstack-developer` для великої/складної моделі даних. |
-| `product-designer` | Позиціонування, IA, sitemap, контент-модель, візуальний напрям (Discovery). |
-| `ui-ux-designer` | Design tokens, візуальні specs компонентів, theme, motion (Design foundation). |
-| `seo-specialist` | Технічне SEO, structured data, keyword-стратегія, блог-таксономія. |
-| `cro-specialist` | Hero/CTA структура, friction лід-форм, таксономія аналітичних подій. |
-| `copywriter` | Копірайтинг сторінок, наратив кейсів, блог-драфти, локалізація. |
-| `qa-engineer` | Unit/component/e2e/SEO тести, крос-браузер, Lighthouse-пороги. |
-| `accessibility-specialist` | WCAG-аудит дизайну й реалізації. |
-
-¹ `backend-developer`/`database-engineer` — **не додаткові до** `fullstack-developer`, а **альтернатива йому**. Використовувати один із двох варіантів залежно від проєкту:
-- легкий backend, колокований із фронтендом (Server Actions/route handlers, невелика модель даних) → лише `fullstack-developer`;
-- окремий backend-сервіс і/або велика/складна модель даних → `backend-developer` + `database-engineer` замість `fullstack-developer` (видалити `fullstack-developer.md`/`fullstack.md`/`skills/fullstack/` з активного ростеру проєкту, якщо обрано цей варіант).
-
-Не кожен новий проєкт потребує всі 16 — див. "Як адаптувати" нижче.
-
-## Дворівнева система skills
-
-1. **Auto-discovered** (`skills/{name}/SKILL.md`, з YAML frontmatter `name`+`description`) — Claude Code сам підвантажує ці skills за збігом опису задачі, незалежно від того, який агент активний. Двоє: `personal-engineering-standards` (stack-agnostic інженерні стандарти) і `nextjs-marketing-architect` (архітектурний playbook під Next.js/TS/Tailwind/shadcn/next-intl стек).
-2. **Довідник під конкретного агента** (`skills/{domain}/{verb-noun}.md`, без frontmatter) — плоскі cheat-sheet файли, які підвантажуються тільки тому, що відповідний `.claude/agents/{role}.md` явно перелічує їхні шляхи в розділі `## Skills to Use`. Це не нативний discovery-механізм Claude Code — це власна конвенція цієї бібліотеки.
+| `sync --check` падає | `node scripts/sync-agents.mjs` — generated files застаріли |
+| `validate-config` non-zero | читати помилки: dup id, unresolved handoff/skill, default tier не в allowed, cyclic DAG |
+| агент не підхоплюється в Claude | перевірити `.claude/agents/<id>.md` frontmatter; `name` = id; `/agents` у сесії |
+| Codex не бачить ролей | `[agents] enabled = true` в `config.toml`; `.codex/agents/*.toml` у корені проєкту (trusted) |
+| модель tier не резолвиться | `adapters/<runtime>/model-map.yaml` — усі три tier присутні; звірити назви з `claude`/`codex` версією |
+| skill не тригериться | `description` має бути trigger-shaped; slug унікальний |
+| Codex-моделі змінилися | оновити `adapters/codex/model-map.yaml`; `notice.model_migrations` в `~/.codex/config.toml` |
 
 ---
 
-## Як використати в новому проєкті
+## Тести routing
 
-1. Скопіювати `.claude/` (agents, skills, commands, templates) у корінь нового проєкту.
-2. Скопіювати `CLAUDE.template.md` → `CLAUDE.md` у корінь проєкту, заповнити секцію "Проєкт" (опис, стек, посилання на власний spec-документ).
-3. Замінити плейсхолдери по всьому `.claude/` і в `CLAUDE.md`:
-   - `{PROJECT_NAME}` → назва нового проєкту;
-   - `{PROJECT_SPEC}` → назва вашого master-spec файлу (наприклад `PROJECT_PROMPT.md`, `v1-spec.md`, `SPEC.md`);
-   - `{BRAND_NAME}`, `{DOMAIN}` тощо, де трапляються в змісті агентів/skills (успадковані з прикладу digital-studio портфоліо) — або замінити на власні бренд-змінні, або прибрати, якщо не актуально для вашого типу проєкту.
-4. Прибрати з ростеру ролі, які не потрібні цьому проєкту (наприклад, суто внутрішньому інструменту навряд чи потрібні `cro-specialist`/`copywriter`/`seo-specialist`) — видалити відповідний `.claude/agents/{role}.md`, `.claude/commands/{role}.md` і `.claude/skills/{role-domain}/`, і прибрати рядок з Agent→Task таблиці в `CLAUDE.md`. Обов'язково прибрати один із двох варіантів backend-шару: або `fullstack-developer`, або пару `backend-developer`+`database-engineer` — тримати обидва одночасно в одному проєкті не має сенсу (див. виноску ¹ вище).
-5. За потреби додати ролі, яких тут узагалі немає (наприклад `mobile-developer` для проєктів з окремим мобільним застосунком) — за тим самим шаблоном: `# Agent: [Name]` → `## Role` → `## Responsibilities` → `## Context to Load` → доменні секції → `## Skills to Use`.
-6. Створити порожні `.claude/docs/`, `.claude/tasks/{backlog,current,done,blocked}.md`, `.claude/logs/{tasks,handoffs,reviews,daily}/` — і засіяти `backlog.md` початковими задачами зі свого spec-документа (це робота `project-architect` на першому запуску). Для `.claude/docs/known-issues.md` — скопіювати готовий скелет `.claude/templates/known-issues-doc-template.md`, не створювати з нуля.
-7. Додати `.claude/settings.local.json` під реальні команди свого проєкту (`npm run typecheck/lint/build/test` тощо).
-
----
-
-## Принципи
-
-- **Одна зона відповідальності на агента.** Кожен агент реалізує лише те, що описано в його `## Responsibilities` — не виходить за межі ролі.
-- **Головна сесія оркеструє, не імплементує.** Код/дизайн/копірайт пишуть спавнені агенти (`general-purpose` з інструкцією прочитати свій `.claude/agents/{role}.md`), а не головна сесія напряму. Виключення: читання/дослідження, typecheck/lint/git status/push, правки <10 рядків, архітектурні Q&A без коду.
-- **Ворота уточнення перед spawn.** Якщо задача вимагає продуктового/UX/пріоритетного рішення, яке може ухвалити тільки людина — питати до spawn, а не здогадуватись. Якщо агент під час роботи натрапляє на нерозв'язне питання — зупиняється й повертає результат замість здогадки.
-- **7-крокова процедура агента:** завантажити контекст (`CLAUDE.md` → spec → `docs/` → `tasks/current.md`) → перевірити залежності → реалізувати тільки свою відповідальність → task log → handoff за потреби → оновити статус задачі → оновити `docs/`, якщо змінилась архітектура.
-- **Handoff при блокері йде до `project-manager`**, а не напряму до наступного агента в ланцюжку — так задача не губиться.
-- **Агенти вчаться на своїх помилках, а не лише в межах поточної розмови.** Кожен виправлений баг фіксується в `.claude/docs/known-issues.md` з `Root cause` + `Prevention` (`.claude/skills/workflow/resolve-known-issue.md`), і цей файл — обов'язкове читання для БУДЬ-ЯКОГО агента перед стартом БУДЬ-ЯКОЇ задачі (`context-loader.md`, крок "Always"). Це свідомо виправляє слабке місце попереднього патерну: там існував аналогічний `.claude/memory/lessons-learned.md`, але жоден агент і жоден workflow-крок на нього фактично не посилався — файл існував, але ніхто його не читав, тож накопичені уроки не впливали на майбутню роботу.
-- Без YAML `tools`/`model` frontmatter на агентах і командах — розмежування ролей тримається на прозі (Responsibilities/Rules/Guardrails/Skills to Use), а не на нативному permission-механізмі Claude Code. Якщо потрібне реальне обмеження інструментів — додається окремо через `settings.local.json` чи нативний `tools:` в agent-файлі.
+[`tests/routing-scenarios.md`](tests/routing-scenarios.md) — сценарії з очікуваним
+агентом / tier / (не)запущеними агентами / human gate. Acceptance провалено, якщо
+тривіальний запит тягне важкий pipeline (spec §77).
