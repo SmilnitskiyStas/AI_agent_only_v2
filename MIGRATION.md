@@ -1,0 +1,72 @@
+# MIGRATION.md
+
+How the repository changed from v1 (Claude-only prose personas) to v2 (vendor-neutral
+shared library + adapters), and what a consuming project must do.
+
+Full rationale: `AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md`. Phase-by-phase audit:
+`MIGRATION_AUDIT.md`.
+
+## Status by phase
+
+| Phase | What | State |
+|---|---|---|
+| 0 | Audit | done — `MIGRATION_AUDIT.md` |
+| 1 | Shared schema, workflow policies, templates | done — `schemas/`, `workflow/`, `templates/` |
+| 2 | Migrate 16 agents to shared defs | done — `agents/**` |
+| 3 | Claude adapter + generator + skills reorg | done — `scripts/`, `adapters/claude/`, `skills/**` |
+| 4 | Control-plane agents + mobile-developer | pending |
+| 5 | Artifacts + DAG + Interaction Gate wiring | partial — policies + schemas landed in Phase 1 |
+| 6 | Codex adapter | pending |
+| 7 | Metrics | pending |
+
+## What moved
+
+| v1 | v2 |
+|---|---|
+| `.claude/agents/<role>.md` (prose, no frontmatter) | **source:** `agents/<category>/<id>.md` (frontmatter + body) → **generated:** `.claude/agents/<id>.md` |
+| `.claude/skills/<domain>/<skill>.md` (flat, no frontmatter) | **source:** `skills/<domain>/<skill>/SKILL.md` (frontmatter) → **generated:** `.claude/skills/<slug>/SKILL.md` |
+| `.claude/skills/personal-engineering-standards/` | `skills/shared/engineering-standards/` |
+| `.claude/skills/nextjs-marketing-architect/` | `skills/stacks/nextjs-marketing/` |
+| `.claude/skills/backend/add-validation.md` + `.claude/skills/fullstack/add-validation.md` | merged → `skills/shared/add-validation/` |
+| `.claude/commands/{16 persona}.md` | **removed** — native auto-delegation + `@agent` + manual override replace them |
+| `.claude/commands/{7 generic}.md` | kept (hand-maintained) |
+| process rules inside `CLAUDE.template.md` | `workflow/*.md` (referenced, not restated) |
+| `.claude/templates/*` | still in `.claude/templates/` (consolidation into `templates/` is a later step) |
+
+## Removed commands
+
+`/accessibility /architect /backend /copywriting /cro /database /devops /docs /frontend
+/fullstack /pm /product-design /qa /security /seo /ui-ux-design`
+
+Replacement: describe the task and let Claude Code delegate, or name the agent
+(`@backend-developer` / "use the backend-developer subagent"). Manual tier/agent override
+still works (`workflow/model-routing.md`).
+
+## New: build tooling
+
+- `node scripts/sync-agents.mjs` — regenerate `.claude/` from `agents/` + `skills/`.
+- `node scripts/sync-agents.mjs --check` — CI drift check (non-zero on drift).
+- `node scripts/validate-config.mjs` — schema + cross-reference validation.
+- `node scripts/doctor.mjs` — environment + config health.
+
+Zero dependencies, Node ≥ 18.
+
+## For a consuming project
+
+1. Run `node scripts/sync-agents.mjs` in this repo, then copy `.claude/agents/` and
+   `.claude/skills/` (plus `.claude/commands/`) into the project.
+2. Copy `CLAUDE.template.md` → `CLAUDE.md`; fill the project sections; pick a stack pack
+   and the backend-shape variant.
+3. Copy `workflow/`, `schemas/`, `templates/` alongside (agents reference them by path).
+4. Create runtime state dirs as before: `.claude/docs/`, `.claude/tasks/`,
+   `.claude/logs/`, and `.ai/artifacts/`, `.ai/memory/`.
+5. Add `.claude/settings.local.json` with the project's real commands.
+
+## Backward compatibility
+
+- The v1 `.claude/agents/*` prose files are replaced by generated equivalents with the
+  same ids and preserved responsibilities/guardrails.
+- The 7 generic commands still work; internal skill-path references were updated to skill
+  names.
+- No project data format changed. Task logs, handoffs, known-issues keep their shape
+  (now also covered by `schemas/`).

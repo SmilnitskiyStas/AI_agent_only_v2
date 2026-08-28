@@ -1,0 +1,24 @@
+# Claude Code model map — tier -> concrete model.
+# The ONLY place a Claude model name appears. Change here without touching any agent.
+# Values must be valid for the installed Claude Code (`claude` frontmatter `model:` field):
+#   family aliases (sonnet | opus | haiku | fable), a full model id, or `inherit`.
+# Verified against Claude Code 2.1.197 (2026-08-28).
+
+tiers:
+  cheap: haiku
+  standard: sonnet
+  reasoning: opus
+
+# Optional per-tier effort hint, emitted as the subagent `effort:` field when set.
+# Omit to leave effort at the runtime default.
+effort:
+  cheap: low
+  standard: medium
+  reasoning: high
+
+# If the project runs Claude Code against a non-Anthropic model (e.g. a local model via
+# settings.json `model:`), tier resolution still works — the generated `model:` line is
+# advisory and the runtime's configured model wins. No separate local profile in v2.
+notes: >
+  `inherit` is the Claude Code default. We emit an explicit model per tier so a subagent's
+  cost profile does not silently follow whatever the main session happens to use.

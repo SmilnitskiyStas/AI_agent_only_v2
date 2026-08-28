@@ -1,0 +1,64 @@
+// Claude Code adapter: skills/<domain>/<slug>/SKILL.md -> .claude/skills/<slug>/SKILL.md
+// Flat slug-named directories: Claude skill discovery and the agent `skills:` preload
+// field both address skills by bare name. Slug uniqueness is enforced by validate-config.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { join, basename } from "node:path";
+import { p } from "../../scripts/lib/core.mjs";
+
+export const SKILLS_TARGET_DIR = ".claude/skills";
+const GEN_MARK = "x-generated-from:";
+
+export function listSharedSkills() {
+  const base = p("skills");
+  if (!existsSync(base)) return [];
+  return readdirSync(base, { recursive: true })
+    .map((f) => String(f).replace(/\\/g, "/"))
+    .filter((f) => f.endsWith("/SKILL.md"))
+    .map((rel) => ({ id: rel.slice(0, -"/SKILL.md".length), slug: rel.split("/").at(-2), abs: join(base, rel) }));
+}
+
+function generateSkill(skill) {
+  const src = readFileSync(skill.abs, "utf8");
+  // inject provenance into frontmatter
+  const m = src.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!m) throw new Error(`${skill.id}: SKILL.md has no frontmatter`);
+  const fm = m[1].replace(/\n?$/, `\n${GEN_MARK} skills/${skill.id}/SKILL.md\n`);
+  return `---\n${fm}---\n${m[2]}`;
+}
+
+export function syncSkills({ check }) {
+  const dir = p(SKILLS_TARGET_DIR);
+  mkdirSync(dir, { recursive: true });
+  const skills = listSharedSkills();
+
+  const wantedSlugs = new Set();
+  let drift = 0;
+  const changes = [];
+
+  for (const skill of skills) {
+    if (wantedSlugs.has(skill.slug)) throw new Error(`duplicate skill slug "${skill.slug}"`);
+    wantedSlugs.add(skill.slug);
+    const target = join(dir, skill.slug, "SKILL.md");
+    const content = generateSkill(skill);
+    const current = existsSync(target) ? readFileSync(target, "utf8") : null;
+    if (current !== content) {
+      drift++;
+      changes.push(`${current === null ? "create" : "update"} ${SKILLS_TARGET_DIR}/${skill.slug}/SKILL.md`);
+      if (!check) { mkdirSync(join(dir, skill.slug), { recursive: true }); writeFileSync(target, content); }
+    }
+  }
+
+  // remove generated skill dirs whose source is gone
+  for (const d of readdirSync(dir)) {
+    const sk = join(dir, d, "SKILL.md");
+    if (!existsSync(sk)) continue;
+    if (wantedSlugs.has(d)) continue;
+    if (readFileSync(sk, "utf8").includes(GEN_MARK)) {
+      drift++;
+      changes.push(`delete ${SKILLS_TARGET_DIR}/${d}/ (no source)`);
+      if (!check) rmSync(join(dir, d), { recursive: true });
+    }
+  }
+
+  return { drift, changes, count: skills.length };
+}

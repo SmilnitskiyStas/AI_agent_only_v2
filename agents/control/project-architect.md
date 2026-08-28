@@ -39,8 +39,6 @@ produces:
 
 handoff_targets:
   - project-manager
-  - requirements-analyst
-  - project-researcher
 
 tools: [read, search, edit]
 skills:
