@@ -17,7 +17,7 @@ Full rationale: `AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md`. Phase-by-phase audit:
 | 4 | Control-plane agents + mobile-developer | done — 5 control agents + `mobile-developer` |
 | 5 | Artifacts + DAG + Interaction Gate wiring | policies + schemas in Phase 1; `.ai/` conventions pending |
 | 6 | Codex adapter | done — `adapters/codex/`, `.codex/agents/*.toml` |
-| 7 | Metrics | pending |
+| 7 | Metrics + template consolidation | done — task-log metrics, `report-agent-usage.mjs`, `templates/` |
 
 ## What moved
 
@@ -31,7 +31,7 @@ Full rationale: `AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md`. Phase-by-phase audit:
 | `.claude/commands/{16 persona}.md` | **removed** — native auto-delegation + `@agent` + manual override replace them |
 | `.claude/commands/{7 generic}.md` | kept (hand-maintained) |
 | process rules inside `CLAUDE.template.md` | `workflow/*.md` (referenced, not restated) |
-| `.claude/templates/*` | still in `.claude/templates/` (consolidation into `templates/` is a later step) |
+| `.claude/templates/*` | `templates/` (consolidated in Phase 7; `decision-template` → `adr-template`) |
 
 ## Removed commands
 
