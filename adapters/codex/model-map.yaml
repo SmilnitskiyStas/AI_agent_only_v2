@@ -1,0 +1,23 @@
+# Codex CLI model map — tier -> concrete model + reasoning effort.
+# The ONLY place a Codex model name appears.
+# Values must be valid for the installed Codex CLI. Verified against codex-cli 0.144.1
+# (2026-08-28) from ~/.codex/models_cache.json: gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna,
+# gpt-5.5, gpt-5.4, gpt-5.4-mini. Reasoning effort: low | medium | high.
+#
+# Codex model names change roughly per release — see `notice.model_migrations` in
+# ~/.codex/config.toml. Re-verify on upgrade; `node scripts/doctor.mjs` flags a missing tier.
+
+tiers:
+  cheap: gpt-5.6-luna
+  standard: gpt-5.6-terra
+  reasoning: gpt-5.6-sol
+
+effort:
+  cheap: low
+  standard: medium
+  reasoning: high
+
+# Codex per-agent sandbox. Adapter picks: read_only agents -> read-only; agents with
+# edit/shell capability -> workspace-write; others -> read-only. Never danger-full-access
+# from the generator.
+sandbox_default: read-only

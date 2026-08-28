@@ -29,9 +29,9 @@ Resolved only in `adapters/<runtime>/model-map.yaml`. Current values:
 
 | Tier | Claude (`claude` 2.1.197) | Codex (`codex` 0.144.1) |
 |---|---|---|
-| `cheap` | `haiku`, effort `low` | `gpt-5.6-luna`, reasoning `low` *(Phase 6)* |
-| `standard` | `sonnet`, effort `medium` | `gpt-5.6-terra`, reasoning `medium` *(Phase 6)* |
-| `reasoning` | `opus`, effort `high` | `gpt-5.6-sol`, reasoning `high` *(Phase 6)* |
+| `cheap` | `haiku`, effort `low` | `gpt-5.6-luna`, reasoning `low` |
+| `standard` | `sonnet`, effort `medium` | `gpt-5.6-terra`, reasoning `medium` |
+| `reasoning` | `opus`, effort `high` | `gpt-5.6-sol`, reasoning `high` |
 
 Codex model ids from `~/.codex/models_cache.json`: `gpt-5.6-sol`, `gpt-5.6-terra`,
 `gpt-5.6-luna`, `gpt-5.5`, `gpt-5.4`, `gpt-5.4-mini`. Codex model names change roughly per
@@ -40,8 +40,6 @@ and on upgrades.
 
 ## Known gaps / degradations
 
-- **Codex model-map + adapter**: not built yet (Phase 6). Until then Codex users get the
-  roles via `AGENTS.md` instruction routing, not native `.codex/agents/`.
 - **Codex frontmatter drift**: `multi_agent_v2` is under development. The `.codex/agents/`
   TOML schema (`name`, `description`, `developer_instructions`, `model`,
   `model_reasoning_effort`, `sandbox_mode`, `mcp_servers`) is confirmed against the

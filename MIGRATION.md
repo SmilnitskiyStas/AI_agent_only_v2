@@ -14,9 +14,9 @@ Full rationale: `AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md`. Phase-by-phase audit:
 | 1 | Shared schema, workflow policies, templates | done — `schemas/`, `workflow/`, `templates/` |
 | 2 | Migrate 16 agents to shared defs | done — `agents/**` |
 | 3 | Claude adapter + generator + skills reorg | done — `scripts/`, `adapters/claude/`, `skills/**` |
-| 4 | Control-plane agents + mobile-developer | pending |
-| 5 | Artifacts + DAG + Interaction Gate wiring | partial — policies + schemas landed in Phase 1 |
-| 6 | Codex adapter | pending |
+| 4 | Control-plane agents + mobile-developer | done — 5 control agents + `mobile-developer` |
+| 5 | Artifacts + DAG + Interaction Gate wiring | policies + schemas in Phase 1; `.ai/` conventions pending |
+| 6 | Codex adapter | done — `adapters/codex/`, `.codex/agents/*.toml` |
 | 7 | Metrics | pending |
 
 ## What moved
@@ -53,14 +53,19 @@ Zero dependencies, Node ≥ 18.
 
 ## For a consuming project
 
-1. Run `node scripts/sync-agents.mjs` in this repo, then copy `.claude/agents/` and
-   `.claude/skills/` (plus `.claude/commands/`) into the project.
-2. Copy `CLAUDE.template.md` → `CLAUDE.md`; fill the project sections; pick a stack pack
-   and the backend-shape variant.
+1. Run `node scripts/sync-agents.mjs` in this repo.
+2. **Claude Code:** copy `.claude/agents/`, `.claude/skills/`, `.claude/commands/`;
+   copy `CLAUDE.template.md` → `CLAUDE.md` and fill the project sections.
+   **Codex CLI:** copy `.codex/agents/`; copy `AGENTS.template.md` → `AGENTS.md`
+   (keep the `<!-- roster:start/end -->` markers so the roster stays synced); add
+   `[agents]\nenabled = true` to `config.toml`.
 3. Copy `workflow/`, `schemas/`, `templates/` alongside (agents reference them by path).
-4. Create runtime state dirs as before: `.claude/docs/`, `.claude/tasks/`,
-   `.claude/logs/`, and `.ai/artifacts/`, `.ai/memory/`.
-5. Add `.claude/settings.local.json` with the project's real commands.
+4. Pick a stack pack (`skills/stacks/`) and the backend-shape variant (fullstack-developer
+   OR backend-developer + database-engineer); delete the unused agent files.
+5. Create runtime state dirs: `.claude/docs/`, `.claude/tasks/`, `.claude/logs/`, and
+   `.ai/artifacts/`, `.ai/memory/`.
+6. Add `.claude/settings.local.json` (and Codex `~/.codex/rules/`) with the project's real
+   commands.
 
 ## Backward compatibility
 
