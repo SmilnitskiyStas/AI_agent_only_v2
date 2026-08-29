@@ -3,7 +3,7 @@
 //   node scripts/validate-config.mjs
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { loadAgents, loadModelMap, knownSkillIds, p } from "./lib/core.mjs";
+import { loadAgents, loadModelMap, knownSkillIds, p, projectRoot, isProjectMode } from "./lib/core.mjs";
 
 const errors = [];
 const warnings = [];
@@ -57,7 +57,9 @@ for (const runtime of ["claude", "codex"]) {
 
 // 7. adapter drift
 try {
-  execFileSync(process.execPath, [p("scripts/sync-agents.mjs"), "--check"], { stdio: "pipe" });
+  const syncArgs = [p("scripts/sync-agents.mjs"), "--check"];
+  if (isProjectMode()) syncArgs.push("--project", projectRoot());
+  execFileSync(process.execPath, syncArgs, { stdio: "pipe" });
 } catch (e) {
   errors.push("adapter drift: generated files are out of date — run `node scripts/sync-agents.mjs`");
 }
