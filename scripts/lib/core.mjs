@@ -1,13 +1,47 @@
 // Shared loading + resolution used by sync-agents / validate-config / doctor.
-import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join, dirname, basename, relative } from "node:path";
+import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { join, dirname, basename, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter, parseYaml } from "./yaml.mjs";
 import { validate } from "./jsonschema.mjs";
 
+// The library root — where agents/ skills/ workflow/ schemas/ templates/ live.
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const p = (...s) => join(ROOT, ...s);
 export const rel = (abs) => relative(ROOT, abs).replace(/\\/g, "/");
+
+// The project root — where generated .claude/ and .codex/ go. Same as ROOT when
+// self-hosting; a consuming project passes --project / AI_AGENT_PROJECT_ROOT.
+export function projectRoot() {
+  const arg = process.argv.indexOf("--project");
+  const raw = arg !== -1 ? process.argv[arg + 1] : process.env.AI_AGENT_PROJECT_ROOT;
+  return raw ? resolve(raw) : ROOT;
+}
+export const isProjectMode = () => projectRoot() !== ROOT;
+export const pp = (...s) => join(projectRoot(), ...s);
+
+// Copy workflow/ schemas/ templates/ into <project>/.claude/<x>/ so the path refs in
+// generated agent/skill bodies (rewritten to .claude/<x>/) resolve. Returns {drift, changes}.
+export function copySupportDirs({ check }) {
+  if (!isProjectMode()) return { drift: 0, changes: [] };
+  const MARK = "<!-- vendored from the agent library — regenerate with sync-agents -->";
+  let drift = 0;
+  const changes = [];
+  for (const dir of ["workflow", "schemas", "templates"]) {
+    for (const f of listFiles(dir, "").filter((x) => /\.(md|json)$/.test(x))) {
+      const src = readFileSync(p(f), "utf8");
+      const body = f.endsWith(".md") ? `${MARK}\n${src}` : src;
+      const target = pp(".claude", f);
+      const cur = existsSync(target) ? readFileSync(target, "utf8") : null;
+      if (cur !== body) {
+        drift++;
+        changes.push(`${cur === null ? "create" : "update"} .claude/${f}`);
+        if (!check) { mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, body); }
+      }
+    }
+  }
+  return { drift, changes };
+}
 
 export function listFiles(dir, ext = ".md") {
   const abs = p(dir);

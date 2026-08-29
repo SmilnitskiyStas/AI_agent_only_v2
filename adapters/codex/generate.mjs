@@ -3,8 +3,9 @@
 // developer_instructions, model, model_reasoning_effort, sandbox_mode, mcp_servers.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { p, resolveModel } from "../../scripts/lib/core.mjs";
+import { p, pp, isProjectMode, resolveModel } from "../../scripts/lib/core.mjs";
 import { dumpToml } from "../../scripts/lib/toml.mjs";
+import { rewriteRefs } from "../../scripts/lib/refs.mjs";
 import { listSharedSkills } from "../claude/generate-skills.mjs";
 
 export const TARGET_DIR = ".codex/agents";
@@ -79,7 +80,8 @@ export function generate(agent, { modelMap }) {
     developer_instructions: developerInstructions(agent, skillsById),
   };
 
-  return `${GEN_MARK}. Source: ${agent.file}. Regenerate: node scripts/sync-agents.mjs\n\n${dumpToml(toml)}`;
+  const text = `${GEN_MARK}. Source: ${agent.file}. Regenerate: node scripts/sync-agents.mjs\n\n${dumpToml(toml)}`;
+  return rewriteRefs(text, { projectMode: isProjectMode() });
 }
 
 // AGENTS.md roster section (< 150 lines total when combined with the template)
@@ -99,7 +101,7 @@ export function generateRoster(agents) {
 }
 
 export function syncCodex({ check, agents, modelMap }) {
-  const dir = p(TARGET_DIR);
+  const dir = isProjectMode() ? pp(TARGET_DIR) : p(TARGET_DIR);
   mkdirSync(dir, { recursive: true });
   const wanted = new Map();
   for (const a of agents) wanted.set(`${a.data.id}.toml`, generate(a, { modelMap }));
@@ -125,7 +127,7 @@ export function syncCodex({ check, agents, modelMap }) {
   }
 
   // AGENTS.md roster block (between markers) — only if AGENTS.md exists in the project
-  const agentsMd = p("AGENTS.md");
+  const agentsMd = isProjectMode() ? pp("AGENTS.md") : p("AGENTS.md");
   if (existsSync(agentsMd)) {
     const roster = generateRoster(agents);
     const cur = readFileSync(agentsMd, "utf8");

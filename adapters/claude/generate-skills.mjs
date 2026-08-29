@@ -3,7 +3,8 @@
 // field both address skills by bare name. Slug uniqueness is enforced by validate-config.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join, basename } from "node:path";
-import { p } from "../../scripts/lib/core.mjs";
+import { p, pp, isProjectMode } from "../../scripts/lib/core.mjs";
+import { rewriteRefs } from "../../scripts/lib/refs.mjs";
 
 export const SKILLS_TARGET_DIR = ".claude/skills";
 const GEN_MARK = "x-generated-from:";
@@ -23,11 +24,11 @@ function generateSkill(skill) {
   const m = src.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (!m) throw new Error(`${skill.id}: SKILL.md has no frontmatter`);
   const fm = m[1].replace(/\n?$/, `\n${GEN_MARK} skills/${skill.id}/SKILL.md\n`);
-  return `---\n${fm}---\n${m[2]}`;
+  return rewriteRefs(`---\n${fm}---\n${m[2]}`, { projectMode: isProjectMode() });
 }
 
 export function syncSkills({ check }) {
-  const dir = p(SKILLS_TARGET_DIR);
+  const dir = isProjectMode() ? pp(SKILLS_TARGET_DIR) : p(SKILLS_TARGET_DIR);
   mkdirSync(dir, { recursive: true });
   const skills = listSharedSkills();
 

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Regenerate runtime adapter files from the shared agents/ + skills/ source of truth.
 //
-//   node scripts/sync-agents.mjs            # write .claude/* and .codex/*
-//   node scripts/sync-agents.mjs --check    # exit 1 if anything is out of date (CI)
+//   node scripts/sync-agents.mjs                     # write .claude/* and .codex/* here
+//   node scripts/sync-agents.mjs --check             # exit 1 if anything is out of date (CI)
 //   node scripts/sync-agents.mjs --target claude
+//   node scripts/sync-agents.mjs --project <dir>     # emit into a consuming project's .claude/
 //
 // Never overwrites project runtime state (.claude/docs, .claude/tasks, .claude/logs,
 // .claude/commands, .claude/settings*.json, .codex/config.toml).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { p, loadAgents, loadModelMap } from "./lib/core.mjs";
+import { p, pp, isProjectMode, loadAgents, loadModelMap, copySupportDirs } from "./lib/core.mjs";
 import * as claude from "../adapters/claude/generate.mjs";
 import { syncSkills } from "../adapters/claude/generate-skills.mjs";
 import { syncCodex } from "../adapters/codex/generate.mjs";
@@ -20,8 +21,10 @@ const only = args.includes("--target") ? args[args.indexOf("--target") + 1] : nu
 
 const TARGETS = ["claude", "codex"];
 
+const out = (...s) => (isProjectMode() ? pp(...s) : p(...s));
+
 function syncClaude({ agents, modelMap }) {
-  const dir = p(claude.TARGET_DIR);
+  const dir = out(claude.TARGET_DIR);
   mkdirSync(dir, { recursive: true });
   const wanted = new Map();
   for (const a of agents) wanted.set(`${a.data.id}.md`, claude.generate(a, { modelMap }));
@@ -47,7 +50,13 @@ function syncClaude({ agents, modelMap }) {
   }
 
   const sk = syncSkills({ check });
-  return { drift: drift + sk.drift, changes: [...changes, ...sk.changes], count: agents.length, skills: sk.count };
+  const sup = copySupportDirs({ check });
+  return {
+    drift: drift + sk.drift + sup.drift,
+    changes: [...changes, ...sk.changes, ...sup.changes],
+    count: agents.length,
+    skills: sk.count,
+  };
 }
 
 let totalDrift = 0;

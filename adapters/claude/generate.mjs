@@ -1,8 +1,9 @@
 // Claude Code adapter: shared agent definition -> .claude/agents/<id>.md
 // Verified field set against Claude Code 2.1.197 sub-agent docs (2026-08-28):
 //   name, description, tools, disallowedTools, model, skills, effort.
-import { resolveModel } from "../../scripts/lib/core.mjs";
+import { resolveModel, isProjectMode } from "../../scripts/lib/core.mjs";
 import { dumpYaml } from "../../scripts/lib/yaml.mjs";
+import { rewriteRefs } from "../../scripts/lib/refs.mjs";
 
 export const TARGET_DIR = ".claude/agents";
 export const GEN_HEADER_MARK = "<!-- GENERATED";
@@ -53,5 +54,6 @@ export function generate(agent, { modelMap }) {
     `(allowed: ${data.allowed_model_tiers.join(", ")}). ` +
     `Escalation and downgrade rules: workflow/model-routing.md.\n`;
 
-  return `---\n${dumpYaml(fm)}\n---\n\n${header}${tierNote}\n${body.trim()}\n`;
+  const out = `---\n${dumpYaml(fm)}\n---\n\n${header}${tierNote}\n${body.trim()}\n`;
+  return rewriteRefs(out, { projectMode: isProjectMode() });
 }
