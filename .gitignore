@@ -7,3 +7,6 @@
 
 # built plugin test artifacts
 dist/
+
+# personal Claude Code settings
+.claude/settings.local.json

@@ -36,6 +36,7 @@ handoff_targets:
   - project-researcher
   - context-manager
   - review-orchestrator
+  - integration-steward
 
 tools: [read, search, edit]
 skills:

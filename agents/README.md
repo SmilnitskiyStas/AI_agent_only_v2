@@ -12,7 +12,7 @@ Never edit the generated files.
 
 | Category | Roles |
 |---|---|
-| `control/` | task-intake, requirements-analyst, project-researcher, context-manager, project-architect, project-manager, review-orchestrator |
+| `control/` | task-intake, requirements-analyst, project-researcher, context-manager, project-architect, project-manager, review-orchestrator, integration-steward |
 | `engineering/` | frontend-developer, backend-developer, fullstack-developer, database-engineer, mobile-developer, devops-engineer, qa-engineer, security-reviewer |
 | `product/` | product-designer, ui-ux-designer, accessibility-specialist, seo-specialist, cro-specialist, copywriter |
 | `documentation/` | documentation-writer |

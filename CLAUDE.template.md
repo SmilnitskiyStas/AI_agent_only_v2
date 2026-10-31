@@ -86,6 +86,7 @@ Opus", "do not spawn reviewer".
 | Архітектурне рішення / ADR / декомпозиція спеку | `project-architect` |
 | Backlog / статуси / handoff-координація / daily | `project-manager` |
 | Які review потрібні на зміну | `review-orchestrator` |
+| Зведення гілок паралельних агентів (worktrees) | `integration-steward` — лише в `integrate/*`, merge у base = human gate |
 | Сторінка / секція / компонент / форма / i18n / theming | `frontend-developer` |
 | Server Action / route handler / легкий колокований backend | `fullstack-developer` |
 | API endpoint / service-шар окремого backend-сервісу¹ | `backend-developer` |

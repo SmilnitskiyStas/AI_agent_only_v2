@@ -23,7 +23,8 @@ if (!existsSync(fragmentPath)) {
 const fragment = JSON.parse(readFileSync(fragmentPath, "utf8"));
 const settings = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, "utf8")) : {};
 
-if (JSON.stringify(settings.hooks || null) === JSON.stringify(fragment.hooks || null)) {
+const baseRefDiffers = fragment.worktree?.baseRef && settings.worktree?.baseRef === undefined;
+if (JSON.stringify(settings.hooks || null) === JSON.stringify(fragment.hooks || null) && !baseRefDiffers) {
   console.log(`✓ .claude/settings.json already has the current hooks fragment`);
   process.exit(0);
 }
@@ -34,9 +35,11 @@ console.log(
     : "Would merge hooks into .claude/settings.json (dry run — pass --apply to write):"
 );
 console.log(JSON.stringify(fragment.hooks, null, 2));
+if (baseRefDiffers) console.log(`+ worktree.baseRef = "${fragment.worktree.baseRef}" (only set when you have not chosen a value yourself)`);
 
 if (apply) {
   settings.hooks = fragment.hooks;
+  if (baseRefDiffers) settings.worktree = { ...(settings.worktree || {}), baseRef: fragment.worktree.baseRef };
   writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
   console.log(`✓ wrote ${settingsPath}`);
 }

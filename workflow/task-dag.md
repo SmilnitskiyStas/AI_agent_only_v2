@@ -58,3 +58,9 @@ Otherwise sequence them.
 
 `scripts/validate-config.mjs` rejects a cyclic hard dependency (`depends_on`) and a
 `requires_artifacts` reference no task `provides`.
+
+## Parallel branches
+
+Branches from parallel worktree agents are merged only into a fresh `integrate/*` branch by the
+`integration-steward` (`parallel-work.md`). Prefer `requires_artifacts` over `depends_on` so
+independent tasks can start in parallel from an accepted contract.

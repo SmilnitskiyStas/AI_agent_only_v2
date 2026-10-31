@@ -25,7 +25,10 @@ export function buildSettingsFragment(defs) {
     if (d.data.matcher) entry.matcher = d.data.matcher;
     (hooks[d.data.event] ||= []).push(entry);
   }
-  return { hooks };
+  // worktree.baseRef=head: subagent/--worktree checkouts branch from the CURRENT HEAD, not
+  // origin/HEAD. Without it parallel agents start from a stale (or, as with a v1 origin, the
+  // wrong) tree — see workflow/parallel-work.md.
+  return { hooks, worktree: { baseRef: "head" } };
 }
 
 function walk(base, prefix = "") {

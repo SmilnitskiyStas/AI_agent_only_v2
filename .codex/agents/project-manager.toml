@@ -48,5 +48,5 @@ Apply these skills when relevant:
 - `create-handoff` — Write a handoff record and run the Interaction Gate before passing a task to another agent. Use when work transfers between agents or hits a blocker.
 
 ## Handoff
-May hand off to: project-architect, requirements-analyst, project-researcher, context-manager, review-orchestrator. A blocker always goes through project-manager.
+May hand off to: project-architect, requirements-analyst, project-researcher, context-manager, review-orchestrator, integration-steward. A blocker always goes through project-manager.
 """

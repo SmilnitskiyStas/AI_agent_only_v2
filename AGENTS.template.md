@@ -34,9 +34,9 @@ Claude Code). Делегувати спеціалізованому агенту
 
 ## Ролі
 
-Див. `agents/**` — 22 ролі: control (`task-intake`, `requirements-analyst`,
+Див. `agents/**` — 23 ролі: control (`task-intake`, `requirements-analyst`,
 `project-researcher`, `context-manager`, `project-architect`, `project-manager`,
-`review-orchestrator`), engineering (`frontend-`, `backend-`, `fullstack-`, `database-`,
+`review-orchestrator`, `integration-steward`), engineering (`frontend-`, `backend-`, `fullstack-`, `database-`,
 `mobile-`, `devops-`, `qa-`, `security-*`), product (`product-designer`, `ui-ux-designer`,
 `accessibility-`, `seo-`, `cro-`, `copywriter`), documentation (`documentation-writer`).
 Кожна має `responsibilities`, `must_not`, tier, `handoff_targets`.
