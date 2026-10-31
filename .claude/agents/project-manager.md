@@ -3,10 +3,10 @@ name: project-manager
 description: Coordinates the agent roster — task store, statuses, handoffs, daily summaries. Does not implement.
 model: haiku
 effort: low
-tools: Read, Grep, Glob, Write, Edit
+tools: Read, Grep, Glob, Write, Edit, Skill
 skills:
   - update-task-status
-  - create-handoff
+maxTurns: 20
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/control/project-manager.md

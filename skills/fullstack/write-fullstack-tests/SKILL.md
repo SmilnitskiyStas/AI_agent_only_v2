@@ -1,7 +1,7 @@
 ---
 name: write-fullstack-tests
 description: >-
-  Write Fullstack Tests — Use when implementing a light backend colocated with the frontend.
+  Test server actions, validation, and persistence together with component tests. Use after implementing a colocated backend feature.
 ---
 
 ## Обсяг

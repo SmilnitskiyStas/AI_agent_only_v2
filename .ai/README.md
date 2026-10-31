@@ -6,6 +6,7 @@ while agents work, and does **not** commit most of it back to the agent library.
 
 ```
 .ai/
+  hooks.config.yaml   optional — parameters read by generated hooks (templates/hooks-config-template.yaml)
   artifacts/          shared deliverables exchanged between agents (workflow/artifact-policy.md)
     contracts/        API_CONTRACT
     schemas/          DATA_SCHEMA
@@ -36,6 +37,9 @@ while agents work, and does **not** commit most of it back to the agent library.
   bottom, once it grows (spec §32). The `context-manager` agent does this.
 - Claude Code projects may keep task logs under `.claude/logs/` instead; `.ai/logs/` is
   the runtime-neutral option. `scripts/report-agent-usage.mjs` reads either.
+- `hooks.config.yaml` is never generated or committed back to the agent library — a
+  project copies it once from `templates/hooks-config-template.yaml` and edits its own
+  values (`deny_paths`, `approved_packages`, ...). See `hooks/README.md`.
 
 ## Why `.ai/` and not `.claude/`
 

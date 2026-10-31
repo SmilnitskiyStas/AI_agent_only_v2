@@ -2,7 +2,7 @@
 
 name = "copywriter"
 description = "Writes page copy, case-study narrative, and blog drafts in the project's languages and tone."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
@@ -35,10 +35,10 @@ Default: standard (allowed: cheap, standard). Escalation/downgrade: workflow/mod
 
 ## Skills
 Apply these skills when relevant:
-- `write-page-copy` — Write Page Copy — Use when writing page copy, case studies, or blog content.
-- `write-case-study-narrative` — Write Case Study Narrative — Use when writing page copy, case studies, or blog content.
-- `write-blog-post` — Write Blog Post — Use when writing page copy, case studies, or blog content.
-- `localize-content-uk-en` — Localize Content uk/en — Use when writing page copy, case studies, or blog content.
+- `write-page-copy` — Write page copy (hero, sections, CTAs) in the project's tone, honest and specific. Use when a page needs text.
+- `write-case-study-narrative` — Write a case study narrative to the project's structure without inventing metrics or client claims. Use when documenting a delivered project.
+- `write-blog-post` — Draft a blog article from a topic brief: structure, internal links, CTA, metadata. Use when asked for a new article or draft.
+- `localize-content-uk-en` — Author parallel uk/en content (not machine translation) and keep strings in the content layer. Use when adding or changing user-facing text in more than one language.
 
 ## Handoff
 May hand off to: frontend-developer, seo-specialist, product-designer, project-manager. A blocker always goes through project-manager.

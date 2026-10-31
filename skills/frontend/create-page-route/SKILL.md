@@ -1,7 +1,7 @@
 ---
 name: create-page-route
 description: >-
-  Create Page Route — Use when building the user-facing web layer.
+  Add a route/page following the project's routing, i18n and metadata conventions. Use when creating a new page.
 ---
 
 ## Location

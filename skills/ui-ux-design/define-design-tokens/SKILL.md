@@ -1,7 +1,7 @@
 ---
 name: define-design-tokens
 description: >-
-  Define Design Tokens — Use when producing the design foundation — tokens, specs, theme, motion.
+  Define color, type, spacing, radius, shadow tokens from the chosen visual direction. Use at the start of the design foundation.
 ---
 
 ## Purpose

@@ -41,6 +41,9 @@ skills:
   - ui-ux-design/create-component-visual-spec
   - ui-ux-design/design-theme-system
   - ui-ux-design/specify-motion-guidelines
+preload_skills: []
+runtime_hints:
+  max_turns: 40
 read_only: false
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: lighthouse-testing
 description: >-
-  Lighthouse Testing — Use when writing or running tests.
+  Measure performance/accessibility/best-practices/SEO against agreed thresholds. Use when setting or checking quality gates.
 ---
 
 ## Пороги (розділ продуктивності проєктного спеку)

@@ -42,6 +42,9 @@ skills:
   - copywriting/write-case-study-narrative
   - copywriting/write-blog-post
   - copywriting/localize-content-uk-en
+preload_skills: []
+runtime_hints:
+  max_turns: 30
 read_only: false
 ---
 

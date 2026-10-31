@@ -3,13 +3,8 @@ name: frontend-developer
 description: Implements the user-facing web layer — pages, sections, components, forms, i18n, theming, client interactivity.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit, Bash
-skills:
-  - create-page-route
-  - create-section-component
-  - create-form
-  - integrate-content
-  - add-motion-animation
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill
+maxTurns: 80
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/frontend-developer.md

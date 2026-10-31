@@ -2,7 +2,7 @@
 
 name = "documentation-writer"
 description = "Maintains living project docs and human-facing root documents. Reflects reality, not intent."
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 model_reasoning_effort = "low"
 sandbox_mode = "workspace-write"
 developer_instructions = """

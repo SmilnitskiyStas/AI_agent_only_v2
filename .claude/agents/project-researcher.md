@@ -5,6 +5,8 @@ model: haiku
 effort: low
 tools: Read, Grep, Glob
 disallowedTools: Write, Edit
+maxTurns: 30
+omitClaudeMd: true
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/control/project-researcher.md

@@ -1,7 +1,7 @@
 ---
 name: create-schema
 description: >-
-  Create Schema — Use when working on database schema, migrations, or query performance.
+  Design tables, relationships, and constraints from the domain model. Use when introducing new entities or reshaping data.
 ---
 
 # Create Schema

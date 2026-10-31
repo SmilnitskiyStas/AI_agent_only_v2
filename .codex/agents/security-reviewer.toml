@@ -2,7 +2,7 @@
 
 name = "security-reviewer"
 description = "Audits forms, auth flows, tokens, and secrets handling. Review only — never fixes production code."
-model = "gpt-5.6-sol"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """
@@ -38,14 +38,14 @@ are someone else's task.
 - Approve a change with an unresolved critical finding
 
 ## Model tier
-Default: reasoning (allowed: standard, reasoning). Escalation/downgrade: workflow/model-routing.md.
+Default: reasoning (allowed: standard, reasoning, frontier). Escalation/downgrade: workflow/model-routing.md.
 
 ## Skills
 Apply these skills when relevant:
-- `lead-form-security-review` — Lead Form Security Review — Use during a security review.
-- `admin-auth-review` — Admin Auth Review — Use during a security review.
-- `secrets-and-headers-review` — Secrets And Headers Review — Use during a security review.
-- `sensitive-data-review` — Sensitive Data Review — Use during a security review.
+- `lead-form-security-review` — Audit public form handling: server validation, rate limiting, spam and abuse protection. Use when reviewing any public input endpoint.
+- `admin-auth-review` — Review admin/protected area authentication, authorization, and session handling. Use when auditing login, roles, or protected routes.
+- `secrets-and-headers-review` — Check secrets exposure (repo, client bundle, logs) and security headers/CSP. Use before release or when touching config/env.
+- `sensitive-data-review` — Review collection, storage, logging, and exposure of personal or sensitive data. Use when a change touches PII or credentials.
 - `root-cause-analysis` — Structured root-cause analysis before proposing a fix — reproduce, isolate, explain. Use when debugging a non-trivial failure, a flaky test, or "works here but not there".
 
 ## Handoff

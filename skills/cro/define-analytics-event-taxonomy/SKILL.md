@@ -1,7 +1,7 @@
 ---
 name: define-analytics-event-taxonomy
 description: >-
-  Define Analytics Event Taxonomy — Use when shaping conversion structure — hero/CTA, forms, analytics.
+  Define event names, properties, and the UTM/attribution model. Use when planning or auditing analytics tracking.
 ---
 
 ## Провайдер-агностична абстракція

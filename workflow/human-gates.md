@@ -14,6 +14,10 @@ its own (spec §28).
 - Payment / financial critical flow.
 - Legal / compliance assumptions.
 - Final merge / release, if project policy requires it.
+- Installing or upgrading a dependency not on the project's approved list
+  (`hooks/dependency-gate.md` blocks the mechanical case; sign-off happens here).
+- Merging a branch produced by a delegated Codex run (`cross-runtime-delegation.md`)
+  into the working branch — regardless of how clean the diff looks.
 
 ## How a gate works
 

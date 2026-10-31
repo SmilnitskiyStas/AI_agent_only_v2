@@ -1,7 +1,7 @@
 ---
 name: lead-form-security-review
 description: >-
-  Lead Form Security Review — Use during a security review.
+  Audit public form handling: server validation, rate limiting, spam and abuse protection. Use when reviewing any public input endpoint.
 x-generated-from: skills/security/lead-form-security-review/SKILL.md
 ---
 

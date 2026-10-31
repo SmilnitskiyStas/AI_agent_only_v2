@@ -3,12 +3,8 @@ name: copywriter
 description: Writes page copy, case-study narrative, and blog drafts in the project's languages and tone.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit
-skills:
-  - write-page-copy
-  - write-case-study-narrative
-  - write-blog-post
-  - localize-content-uk-en
+tools: Read, Grep, Glob, Write, Edit, Skill
+maxTurns: 30
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/product/copywriter.md

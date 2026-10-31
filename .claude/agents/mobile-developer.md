@@ -3,10 +3,8 @@ name: mobile-developer
 description: Implements the mobile app — navigation, local storage, offline behavior, push, permissions, platform differences, API integration, mobile tests.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit, Bash
-skills:
-  - offline-storage
-  - add-validation
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill
+maxTurns: 80
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/mobile-developer.md

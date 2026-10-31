@@ -40,6 +40,9 @@ skills:
   - accessibility/semantic-html-aria-review
   - accessibility/color-contrast-and-motion-review
   - accessibility/accessible-components-review
+preload_skills: []
+runtime_hints:
+  max_turns: 30
 read_only: true
 ---
 

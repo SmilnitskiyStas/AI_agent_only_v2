@@ -35,6 +35,9 @@ handoff_targets:
 
 tools: [read, search]
 skills: []
+preload_skills: []
+runtime_hints:
+  max_turns: 8
 read_only: true
 ---
 

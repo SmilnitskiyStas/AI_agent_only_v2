@@ -1,7 +1,7 @@
 ---
 name: localize-content-uk-en
 description: >-
-  Localize Content uk/en — Use when writing page copy, case studies, or blog content.
+  Author parallel uk/en content (not machine translation) and keep strings in the content layer. Use when adding or changing user-facing text in more than one language.
 ---
 
 ## Правило (розділи i18n та тону комунікації проєктного спеку)

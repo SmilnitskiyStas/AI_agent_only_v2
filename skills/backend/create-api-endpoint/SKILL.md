@@ -1,7 +1,7 @@
 ---
 name: create-api-endpoint
 description: >-
-  Create API Endpoint — Use when implementing a standalone backend service.
+  Add a REST/GraphQL endpoint with a thin controller that only routes, calls a service, and returns a typed result. Use when adding or changing a backend endpoint.
 ---
 
 ## Route/Controller Pattern (приклад — Node.js/TypeScript, Express-style; адаптувати синтаксис під свій фреймворк)

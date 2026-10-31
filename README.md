@@ -20,15 +20,19 @@ agents/            SOURCE OF TRUTH — 22 ролі (control/ engineering/ produc
 skills/            SOURCE — 68 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
 workflow/          vendor-neutral правила: model routing, task lifecycle, DAG, context,
                    handoff, artifacts, interaction gate, review, escalation, human gates
-schemas/           JSON Schema для agent / task / handoff / artifact / context-package / review
-templates/         скелети: agent, task, task-log, handoff, artifact, adr, requirements, ...
+schemas/           JSON Schema для agent / task / handoff / artifact / context-package / review / hook
+templates/         скелети: agent, task, task-log, handoff, artifact, adr, requirements, hooks-config, ...
+hooks/             SOURCE — task-log-sync, path-deny-list, dependency-gate (+ scripts/, zero-dep Node)
 adapters/
-  claude/          -> .claude/agents/*.md, .claude/skills/*/SKILL.md   (+ model-map.yaml)
+  claude/          -> .claude/agents/*.md, .claude/skills/*/SKILL.md,
+                      .claude/hooks/**, .claude/settings.hooks.json    (+ model-map.yaml)
   codex/           -> .codex/agents/*.toml, AGENTS.md roster           (+ model-map.yaml)
   COMPATIBILITY.md перевірена матриця можливостей обох runtime
-scripts/           sync-agents · validate-config · doctor · report-agent-usage  (Node ≥18, 0 deps)
+scripts/           sync-agents · validate-config · doctor · report-agent-usage ·
+                   apply-hook-settings · dispatch-codex  (Node ≥18, 0 deps)
 .claude/  .codex/  GENERATED adapter output (+ .claude/commands/ — 7 hand-maintained)
 .ai/               vendor-neutral RUNTIME STATE convention (artifacts, memory, logs)
+.worktrees/        git worktrees for delegated Codex runs (scripts/dispatch-codex.mjs), gitignored
 CLAUDE.template.md  AGENTS.template.md
 ```
 
@@ -48,11 +52,15 @@ node scripts/validate-config.mjs  # перевірити схему й крос-
 ### Claude Code
 
 1. `node scripts/sync-agents.mjs`
-2. Скопіювати в проєкт: `.claude/agents/`, `.claude/skills/`, `.claude/commands/`,
-   а також `workflow/`, `schemas/`, `templates/`.
+2. Скопіювати в проєкт: `.claude/agents/`, `.claude/skills/`, `.claude/hooks/`,
+   `.claude/commands/`, а також `workflow/`, `schemas/`, `templates/`.
 3. `CLAUDE.template.md` → `CLAUDE.md`; заповнити секцію "Проєкт", обрати stack pack і
    варіант backend-шару.
-4. `claude` — субагенти доступні автоматично; делегування за `description`, або явно
+4. (опційно) `templates/hooks-config-template.yaml` → `.ai/hooks.config.yaml`,
+   вказати свої `deny_paths`/`approved_packages`, потім
+   `node scripts/apply-hook-settings.mjs --apply` — явний крок, який вмикає hooks у
+   `.claude/settings.json` (`workflow/hooks-policy.md`).
+5. `claude` — субагенти доступні автоматично; делегування за `description`, або явно
    `@backend-developer` / "use the backend-developer subagent".
 
 ### Codex CLI
@@ -102,6 +110,27 @@ node scripts/validate-config.mjs  # перевірити схему й крос-
 Routing **пропорційний задачі**: "зміни колір кнопки" не запускає
 requirements→research→architect→PM→QA→security→review→docs
 ([`workflow/`](workflow/), spec §77).
+
+---
+
+## Розподіл роботи між runtime (Claude ↔ Codex)
+
+Незалежну, чітко окреслену задачу можна делегувати Codex CLI у фоні, в ізольованому
+git worktree — сесія Claude Code не блокується, а перевіряє результат сама (це і є
+незалежний review, `workflow/review-policy.md`):
+
+```bash
+node scripts/dispatch-codex.mjs start --slug my-task --task-file task.md   # у фоні
+node scripts/dispatch-codex.mjs status  --slug my-task                     # перевірити прогрес
+node scripts/dispatch-codex.mjs collect --slug my-task --full              # diff + review
+node scripts/dispatch-codex.mjs cleanup --slug my-task                     # після мержу
+```
+
+Напівавтоматично: Claude пропонує делегування (текст задачі, worktree, sandbox mode) і
+запускає лише після підтвердження людини; мерж `codex/<slug>` — завжди окремий human
+gate, незалежно від того, наскільки чистий diff (`workflow/human-gates.md`). Деталі —
+[`workflow/cross-runtime-delegation.md`](workflow/cross-runtime-delegation.md),
+процедура для агента — `skills/workflow/delegate-to-codex/SKILL.md`.
 
 ---
 

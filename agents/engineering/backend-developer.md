@@ -56,6 +56,9 @@ skills:
   - shared/add-validation
   - backend/write-backend-tests
   - workflow/create-contract
+preload_skills: []
+runtime_hints:
+  max_turns: 80
 read_only: false
 when_to_use: Use instead of fullstack-developer when the backend is a separate service heavy enough to justify its own responsibility, not a light layer colocated with the frontend.
 ---

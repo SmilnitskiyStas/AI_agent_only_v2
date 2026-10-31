@@ -17,7 +17,7 @@ must_not:
   - Approve a change with an unresolved critical finding
 
 default_model_tier: reasoning
-allowed_model_tiers: [standard, reasoning]
+allowed_model_tiers: [standard, reasoning, frontier]
 
 risk_escalation:
   security: reasoning
@@ -49,6 +49,9 @@ skills:
   - security/secrets-and-headers-review
   - security/sensitive-data-review
   - workflow/root-cause-analysis
+preload_skills: []
+runtime_hints:
+  max_turns: 40
 read_only: true
 ---
 

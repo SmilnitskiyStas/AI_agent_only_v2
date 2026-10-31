@@ -2,7 +2,7 @@
 
 name = "qa-engineer"
 description = "Owns the test suites — unit, component, e2e, SEO — plus cross-browser checks and quality thresholds."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
@@ -41,12 +41,12 @@ Default: standard (allowed: cheap, standard, reasoning). Escalation/downgrade: w
 
 ## Skills
 Apply these skills when relevant:
-- `e2e-testing` — e2e Testing — Use when writing or running tests.
-- `regression-testing` — Regression Testing — Use when writing or running tests.
-- `cross-browser-testing` — Cross Browser Testing — Use when writing or running tests.
-- `lighthouse-testing` — Lighthouse Testing — Use when writing or running tests.
-- `seo-testing` — SEO Testing — Use when writing or running tests.
-- `manual-test-checklist` — Manual Test Checklist — Use when writing or running tests.
+- `e2e-testing` — Write end-to-end tests for the critical user journeys. Use when a flow spans pages/services or before release.
+- `regression-testing` — Pick and run the regression set for a change and record gaps. Use after a bug fix or a refactor.
+- `cross-browser-testing` — Check behavior across target browsers and mobile viewports. Use before release or after layout/CSS-heavy changes.
+- `lighthouse-testing` — Measure performance/accessibility/best-practices/SEO against agreed thresholds. Use when setting or checking quality gates.
+- `seo-testing` — Test metadata, canonical, hreflang, sitemap, robots, and structured data. Use after SEO-affecting changes.
+- `manual-test-checklist` — Produce a manual test checklist for what automation cannot cover. Use at release or for exploratory verification.
 - `root-cause-analysis` — Structured root-cause analysis before proposing a fix — reproduce, isolate, explain. Use when debugging a non-trivial failure, a flaky test, or "works here but not there".
 
 ## Handoff

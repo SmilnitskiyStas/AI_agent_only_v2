@@ -3,13 +3,9 @@ name: accessibility-specialist
 description: WCAG 2.2 AA audit of design specs and implementation. Reviews specs before build, not only after.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, Skill
 disallowedTools: Write, Edit
-skills:
-  - keyboard-and-focus-review
-  - semantic-html-aria-review
-  - color-contrast-and-motion-review
-  - accessible-components-review
+maxTurns: 30
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/product/accessibility-specialist.md

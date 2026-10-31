@@ -1,7 +1,7 @@
 ---
 name: cross-browser-testing
 description: >-
-  Cross Browser Testing — Use when writing or running tests.
+  Check behavior across target browsers and mobile viewports. Use before release or after layout/CSS-heavy changes.
 ---
 
 ## Матриця браузерів (розділ тестування проєктного спеку)

@@ -125,3 +125,88 @@ export function knownSkillIds() {
 export function templateNames() {
   return new Set(listFiles("templates").map((f) => basename(f, ".md")));
 }
+
+// --- hooks ---
+
+const HOOKS_DIR = "hooks";
+
+export function loadHookDefs() {
+  const schema = loadJson("schemas/hook.schema.json");
+  const files = listFiles(HOOKS_DIR).filter((f) => basename(f) !== "README.md");
+  const defs = [];
+  const problems = [];
+  for (const f of files) {
+    let fm;
+    try {
+      fm = parseFrontmatter(readFileSync(p(f), "utf8"));
+    } catch (e) {
+      problems.push(`${f}: frontmatter parse error — ${e.message}`);
+      continue;
+    }
+    const { data, body } = fm;
+    const schemaErrs = validate(data, schema);
+    for (const e of schemaErrs) problems.push(`${f}: ${e}`);
+
+    const expectedId = basename(f, ".md");
+    if (data.id && data.id !== expectedId)
+      problems.push(`${f}: id "${data.id}" does not match file name "${expectedId}"`);
+
+    if (data.script && !existsSync(p(data.script)))
+      problems.push(`${f}: script "${data.script}" does not exist`);
+
+    if (!body || body.trim().length < 20)
+      problems.push(`${f}: body is missing or too short`);
+
+    defs.push({ file: f, data, body });
+  }
+
+  const seen = new Map();
+  for (const d of defs) {
+    if (seen.has(d.data.id))
+      problems.push(`duplicate hook id "${d.data.id}" (${seen.get(d.data.id)} and ${d.file})`);
+    else seen.set(d.data.id, d.file);
+  }
+
+  return { defs, problems };
+}
+
+// Every .mjs under hooks/scripts/, including hooks/scripts/lib/** — copied verbatim
+// into .claude/hooks/** regardless of which hook definitions reference them, so a
+// shared helper like hook-io.mjs ships alongside the scripts that import it.
+export function hookScriptFiles() {
+  return listFiles(`${HOOKS_DIR}/scripts`, ".mjs");
+}
+
+// --- profiles: which roster a project actually gets (agent descriptions load every turn) ---
+
+export function profileName() {
+  const i = process.argv.indexOf('--profile');
+  if (i !== -1) return process.argv[i + 1];
+  if (process.env.AI_AGENT_PROFILE) return process.env.AI_AGENT_PROFILE;
+  // remembered per project so a plain re-sync keeps the roster
+  const f = join(projectRoot(), '.ai', 'agent-profile');
+  return existsSync(f) ? readFileSync(f, 'utf8').trim() || null : null;
+}
+
+export function loadProfile(name) {
+  const file = p('profiles', name + '.yaml');
+  if (!existsSync(file)) throw new Error('unknown profile "' + name + '" (no profiles/' + name + '.yaml)');
+  return parseYaml(readFileSync(file, 'utf8'));
+}
+
+// Returns { agents, skillFilter } — skillFilter is null (all skills) or a predicate on skill id/slug.
+export function applyProfile(agents) {
+  const name = profileName();
+  if (!name) return { agents, skillFilter: null, name: null };
+  const prof = loadProfile(name);
+  const inc = prof.include === 'all' ? null : new Set(prof.include || []);
+  const missing = inc ? [...inc].filter((id) => !agents.some((a) => a.data.id === id)) : [];
+  if (missing.length) throw new Error('profile "' + name + '" lists unknown agent(s): ' + missing.join(', '));
+  const kept = inc ? agents.filter((a) => inc.has(a.data.id)) : agents;
+  if (!inc) return { agents: kept, skillFilter: null, name };
+  const slugs = new Set();
+  for (const a of kept) for (const s of [...(a.data.skills || []), ...(a.data.preload_skills || [])]) slugs.add(s.split('/').pop());
+  // methodology skills are always available; domain/stack skills only if a kept agent uses them
+  const skillFilter = (id) => id.startsWith('workflow/') || id.startsWith('shared/') || slugs.has(id.split('/').pop());
+  return { agents: kept, skillFilter, name };
+}

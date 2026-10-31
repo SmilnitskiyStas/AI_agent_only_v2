@@ -5,14 +5,19 @@
 //   node scripts/sync-agents.mjs --check             # exit 1 if anything is out of date (CI)
 //   node scripts/sync-agents.mjs --target claude
 //   node scripts/sync-agents.mjs --project <dir>     # emit into a consuming project's .claude/
+//   node scripts/sync-agents.mjs --project <dir> --profile backend-service   # only that roster (profiles/*.yaml); remembered in <dir>/.ai/agent-profile
 //
 // Never overwrites project runtime state (.claude/docs, .claude/tasks, .claude/logs,
-// .claude/commands, .claude/settings*.json, .codex/config.toml).
+// .claude/commands, .claude/settings*.json, .codex/config.toml). Hook definitions
+// compile to .claude/hooks/** and .claude/settings.hooks.json (a mergeable fragment,
+// not settings.json itself) — see scripts/apply-hook-settings.mjs for the explicit
+// opt-in step that actually wires them into settings.json.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { p, pp, isProjectMode, loadAgents, loadModelMap, copySupportDirs } from "./lib/core.mjs";
+import { p, pp, isProjectMode, loadAgents, loadModelMap, copySupportDirs, applyProfile } from "./lib/core.mjs";
 import * as claude from "../adapters/claude/generate.mjs";
 import { syncSkills } from "../adapters/claude/generate-skills.mjs";
+import { syncHooks } from "../adapters/claude/generate-hooks.mjs";
 import { syncCodex } from "../adapters/codex/generate.mjs";
 
 const args = process.argv.slice(2);
@@ -23,7 +28,7 @@ const TARGETS = ["claude", "codex"];
 
 const out = (...s) => (isProjectMode() ? pp(...s) : p(...s));
 
-function syncClaude({ agents, modelMap }) {
+function syncClaude({ agents, modelMap, skillFilter }) {
   const dir = out(claude.TARGET_DIR);
   mkdirSync(dir, { recursive: true });
   const wanted = new Map();
@@ -49,14 +54,23 @@ function syncClaude({ agents, modelMap }) {
     }
   }
 
-  const sk = syncSkills({ check });
+  const sk = syncSkills({ check, skillFilter });
+  const hk = syncHooks({ check });
   const sup = copySupportDirs({ check });
   return {
-    drift: drift + sk.drift + sup.drift,
-    changes: [...changes, ...sk.changes, ...sup.changes],
+    drift: drift + sk.drift + hk.drift + sup.drift,
+    changes: [...changes, ...sk.changes, ...hk.changes, ...sup.changes],
     count: agents.length,
     skills: sk.count,
+    hooks: hk.count,
+    problems: hk.problems,
   };
+}
+
+// remember an explicit --profile so a plain re-sync keeps the roster
+if (!check && isProjectMode() && args.includes("--profile")) {
+  mkdirSync(pp(".ai"), { recursive: true });
+  writeFileSync(pp(".ai", "agent-profile"), args[args.indexOf("--profile") + 1] + "\n");
 }
 
 let totalDrift = 0;
@@ -65,11 +79,20 @@ let totalErrors = 0;
 for (const name of TARGETS) {
   if (only && only !== name) continue;
 
-  const { agents, problems } = loadAgents();
+  const { agents: allAgents, problems } = loadAgents();
   if (problems.length) {
     console.error(`✗ ${name}: shared definitions have ${problems.length} problem(s):`);
     for (const pr of problems) console.error(`  - ${pr}`);
     totalErrors += problems.length;
+    continue;
+  }
+
+  let agents, skillFilter, profile;
+  try {
+    ({ agents, skillFilter, name: profile } = applyProfile(allAgents));
+  } catch (e) {
+    console.error(`✗ ${e.message}`);
+    totalErrors++;
     continue;
   }
 
@@ -81,11 +104,21 @@ for (const name of TARGETS) {
     continue;
   }
 
-  const r = name === "claude" ? syncClaude({ agents, modelMap }) : syncCodex({ check, agents, modelMap });
+  const r = name === "claude" ? syncClaude({ agents, modelMap, skillFilter }) : syncCodex({ check, agents, modelMap });
+  if (r.problems?.length) {
+    console.error(`✗ ${name}: hook definitions have ${r.problems.length} problem(s):`);
+    for (const pr of r.problems) console.error(`  - ${pr}`);
+    totalErrors += r.problems.length;
+    continue;
+  }
   totalDrift += r.drift;
 
   if (r.drift === 0) {
-    console.log(`✓ ${name}: up to date (${r.count} agents${r.skills != null ? `, ${r.skills} skills` : ""})`);
+    console.log(
+      `✓ ${name}: up to date (${r.count} agents` +
+        `${r.skills != null ? `, ${r.skills} skills` : ""}` +
+        `${r.hooks != null ? `, ${r.hooks} hooks` : ""})`
+    );
   } else {
     console.log(`${check ? "✗" : "✓"} ${name}: ${r.drift} file(s) ${check ? "out of date" : "written"}`);
     for (const c of r.changes) console.log(`  - ${c}`);

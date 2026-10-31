@@ -1,7 +1,7 @@
 ---
 name: create-section-component
 description: >-
-  Create Section Component — Use when building the user-facing web layer.
+  Build a reusable page-section component from a spec using design tokens. Use when implementing a visual section.
 ---
 
 ## Location

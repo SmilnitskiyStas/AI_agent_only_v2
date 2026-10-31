@@ -3,18 +3,14 @@ name: database-engineer
 description: Owns the database — schema, migrations, indexes, query performance. Use with backend-developer instead of fullstack-developer when the data model is large or complex enough (many entities, intricate relationships, performance-sensitive queries) to justify its own responsibility.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit, Bash
-skills:
-  - create-schema
-  - create-migration
-  - create-indexes
-  - seed-data
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill
+maxTurns: 60
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/database-engineer.md
      Regenerate with: node scripts/sync-agents.mjs -->
 
-> Model tier: **standard** (allowed: cheap, standard, reasoning). Escalation and downgrade rules: workflow/model-routing.md.
+> Model tier: **standard** (allowed: cheap, standard, reasoning, frontier). Escalation and downgrade rules: workflow/model-routing.md.
 
 # Database Engineer
 

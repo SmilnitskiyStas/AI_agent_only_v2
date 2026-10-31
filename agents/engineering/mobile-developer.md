@@ -47,6 +47,9 @@ tools: [read, search, edit, shell, run-tests]
 skills:
   - mobile/offline-storage
   - shared/add-validation
+preload_skills: []
+runtime_hints:
+  max_turns: 80
 read_only: false
 ---
 

@@ -35,6 +35,9 @@ handoff_targets:
 tools: [read, search, edit]
 skills:
   - workflow/resolve-known-issue
+preload_skills: []
+runtime_hints:
+  max_turns: 30
 read_only: false
 ---
 

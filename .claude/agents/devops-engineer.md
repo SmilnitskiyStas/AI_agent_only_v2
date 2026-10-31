@@ -4,6 +4,7 @@ description: Owns CI/CD, hosting, environment variables, and the deployment proc
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Write, Edit, Bash
+maxTurns: 60
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/devops-engineer.md

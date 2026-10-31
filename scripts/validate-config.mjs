@@ -3,7 +3,7 @@
 //   node scripts/validate-config.mjs
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { loadAgents, loadModelMap, knownSkillIds, p, projectRoot, isProjectMode } from "./lib/core.mjs";
+import { loadAgents, loadHookDefs, loadModelMap, knownSkillIds, p, projectRoot, isProjectMode } from "./lib/core.mjs";
 
 const errors = [];
 const warnings = [];
@@ -45,17 +45,24 @@ for (const a of agents) {
   }
 }
 
+// 5b. frontier is optional per runtime, but if any agent allows it the map must have it
+const usesFrontier = agents.some((a) => (a.data.allowed_model_tiers || []).includes("frontier"));
+
 // 6. model maps are well-formed for every declared runtime
 for (const runtime of ["claude", "codex"]) {
   const mmPath = p("adapters", runtime, "model-map.yaml");
   if (!existsSync(mmPath)) { warnings.push(`adapters/${runtime}/model-map.yaml missing (add in its phase)`); continue; }
   const mm = loadModelMap(runtime);
-  for (const tier of ["cheap", "standard", "reasoning"]) {
+  for (const tier of ["cheap", "standard", "reasoning", ...(usesFrontier ? ["frontier"] : [])]) {
     if (!mm.tiers || !mm.tiers[tier]) errors.push(`adapters/${runtime}/model-map.yaml: no model for tier "${tier}"`);
   }
 }
 
-// 7. adapter drift
+// 7. hook definitions parse + schema + script existence + duplicate ids (loadHookDefs)
+const { defs: hooks, problems: hookProblems } = loadHookDefs();
+errors.push(...hookProblems);
+
+// 8. adapter drift
 try {
   const syncArgs = [p("scripts/sync-agents.mjs"), "--check"];
   if (isProjectMode()) syncArgs.push("--project", projectRoot());
@@ -67,7 +74,10 @@ try {
 // report
 for (const w of warnings) console.warn(`⚠ ${w}`);
 if (errors.length === 0) {
-  console.log(`✓ validate-config: ${agents.length} agents OK${warnings.length ? `, ${warnings.length} warning(s)` : ""}`);
+  console.log(
+    `✓ validate-config: ${agents.length} agents, ${hooks.length} hooks OK` +
+      `${warnings.length ? `, ${warnings.length} warning(s)` : ""}`
+  );
   process.exit(0);
 }
 console.error(`\n✗ validate-config: ${errors.length} error(s):`);

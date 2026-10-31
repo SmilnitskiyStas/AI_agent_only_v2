@@ -3,7 +3,7 @@
 //   node scripts/doctor.mjs
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { loadAgents, knownSkillIds, templateNames, p, listFiles } from "./lib/core.mjs";
+import { loadAgents, loadHookDefs, knownSkillIds, templateNames, p, listFiles } from "./lib/core.mjs";
 
 const ok = (m) => console.log(`  ✓ ${m}`);
 const warn = (m) => { console.log(`  ⚠ ${m}`); state.warn++; };
@@ -51,6 +51,11 @@ for (const a of agents) {
 }
 if (skills.size === 0) warn("skills/ not populated yet (Phase 3 reorg pending)");
 else if (!brokenSkills) ok(`skill references resolve (${skills.size} skills)`);
+
+console.log("\nHooks");
+const { defs: hooks, problems: hookProblems } = loadHookDefs();
+if (hookProblems.length) for (const pr of hookProblems) bad(pr);
+else ok(`${hooks.length} hook(s) parse and validate`);
 
 console.log("\nTemplates");
 const tpl = templateNames();

@@ -1,7 +1,7 @@
 ---
 name: integrate-content
 description: >-
-  Integrate Content — Use when building the user-facing web layer.
+  Wire typed content (files/MDX/CMS) into components instead of hardcoding copy. Use when a component needs text or structured content.
 ---
 
 ## Purpose

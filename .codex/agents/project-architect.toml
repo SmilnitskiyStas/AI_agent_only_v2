@@ -2,7 +2,7 @@
 
 name = "project-architect"
 description = "Owns architecture decisions, ADRs, and decomposition of the project spec into tasks. Does not write business code or UI."
-model = "gpt-5.6-sol"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = """
@@ -49,7 +49,7 @@ ADR. The architect plans and reviews — other agents implement.
 - Invent business facts, results, or data that the spec does not provide
 
 ## Model tier
-Default: reasoning (allowed: standard, reasoning). Escalation/downgrade: workflow/model-routing.md.
+Default: reasoning (allowed: standard, reasoning, frontier). Escalation/downgrade: workflow/model-routing.md.
 
 ## Skills
 Apply these skills when relevant:

@@ -1,7 +1,7 @@
 ---
 name: create-data-schema
 description: >-
-  Create Data Schema — Use when implementing a light backend colocated with the frontend.
+  Define the data model and migration for a light colocated backend. Use when a server action or route handler needs persistence.
 ---
 
 # Create Data Schema

@@ -1,7 +1,7 @@
 ---
 name: implement-metadata-and-hreflang
 description: >-
-  Implement Metadata And Hreflang — Use when implementing technical SEO or planning content strategy.
+  Specify per-route title/description/canonical/Open Graph and hreflang for all locales. Use when adding routes or locales.
 x-generated-from: skills/seo/implement-metadata-and-hreflang/SKILL.md
 ---
 

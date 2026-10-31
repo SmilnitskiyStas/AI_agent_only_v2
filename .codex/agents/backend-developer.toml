@@ -2,7 +2,7 @@
 
 name = "backend-developer"
 description = "Implements a standalone backend service — API endpoints, application services, domain logic, integrations, backend tests. Use instead of fullstack-developer when the backend is a separate service heavy enough to justify its own responsibility, not a light layer colocated with the frontend."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
@@ -56,11 +56,11 @@ Default: standard (allowed: cheap, standard, reasoning). Escalation/downgrade: w
 
 ## Skills
 Apply these skills when relevant:
-- `create-api-endpoint` — Create API Endpoint — Use when implementing a standalone backend service.
-- `create-service-layer` — Create Service Layer — Use when implementing a standalone backend service.
-- `create-dto` — Create DTO — Use when implementing a standalone backend service.
+- `create-api-endpoint` — Add a REST/GraphQL endpoint with a thin controller that only routes, calls a service, and returns a typed result. Use when adding or changing a backend endpoint.
+- `create-service-layer` — Implement business logic in a service layer isolated from routing and persistence. Use when a feature needs orchestration, rules, or transactions.
+- `create-dto` — Define request/response DTOs and their mapping, separate from domain entities. Use when an endpoint needs new input/output shapes.
 - `add-validation` — Validate at the request boundary. Use when adding input validation to an API endpoint, server action, or form — schema at the edge, business rules in the service, one shared schema, consent booleans never pre-checked.
-- `write-backend-tests` — Write Backend Tests — Use when implementing a standalone backend service.
+- `write-backend-tests` — Write unit and integration tests for services and endpoints: happy path, not-found, conflict, auth guard. Use after implementing backend logic.
 - `create-contract` — Produce or version an API_CONTRACT artifact so consumers can build in parallel. Use when defining a new API surface or changing an existing one.
 
 ## Handoff

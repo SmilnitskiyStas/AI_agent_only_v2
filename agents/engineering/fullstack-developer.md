@@ -56,6 +56,9 @@ skills:
   - fullstack/integrate-email-notifications
   - fullstack/write-fullstack-tests
   - workflow/create-contract
+preload_skills: []
+runtime_hints:
+  max_turns: 80
 read_only: false
 when_to_use: Use instead of backend-developer + database-engineer when the backend is a light layer colocated with the frontend (server actions / route handlers, a modest data model), not a standalone service.
 ---

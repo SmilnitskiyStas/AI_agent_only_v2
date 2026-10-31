@@ -45,6 +45,9 @@ skills:
   - cro/design-lead-form-friction
   - cro/define-analytics-event-taxonomy
   - cro/map-outbound-landing-pages
+preload_skills: []
+runtime_hints:
+  max_turns: 30
 read_only: false
 ---
 

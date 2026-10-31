@@ -3,13 +3,8 @@ name: product-designer
 description: Owns discovery — positioning, information architecture, content model, and visual direction.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit
-skills:
-  - define-positioning-and-audience
-  - map-sitemap-and-user-flows
-  - create-content-model
-  - plan-seo-map
-  - propose-visual-direction
+tools: Read, Grep, Glob, Write, Edit, Skill
+maxTurns: 40
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/product/product-designer.md

@@ -1,7 +1,7 @@
 ---
 name: admin-auth-review
 description: >-
-  Admin Auth Review — Use during a security review.
+  Review admin/protected area authentication, authorization, and session handling. Use when auditing login, roles, or protected routes.
 x-generated-from: skills/security/admin-auth-review/SKILL.md
 ---
 

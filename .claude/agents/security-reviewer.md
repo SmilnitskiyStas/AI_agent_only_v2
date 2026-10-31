@@ -3,20 +3,15 @@ name: security-reviewer
 description: Audits forms, auth flows, tokens, and secrets handling. Review only — never fixes production code.
 model: opus
 effort: high
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, Skill
 disallowedTools: Write, Edit
-skills:
-  - lead-form-security-review
-  - admin-auth-review
-  - secrets-and-headers-review
-  - sensitive-data-review
-  - root-cause-analysis
+maxTurns: 40
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/security-reviewer.md
      Regenerate with: node scripts/sync-agents.mjs -->
 
-> Model tier: **reasoning** (allowed: standard, reasoning). Escalation and downgrade rules: workflow/model-routing.md.
+> Model tier: **reasoning** (allowed: standard, reasoning, frontier). Escalation and downgrade rules: workflow/model-routing.md.
 
 # Security Reviewer
 

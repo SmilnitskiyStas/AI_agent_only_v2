@@ -2,7 +2,7 @@
 
 name = "review-orchestrator"
 description = "Decides which reviews a change actually needs and dispatches them to independent reviewers."
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 model_reasoning_effort = "low"
 sandbox_mode = "read-only"
 developer_instructions = """

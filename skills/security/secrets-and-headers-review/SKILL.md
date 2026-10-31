@@ -1,7 +1,7 @@
 ---
 name: secrets-and-headers-review
 description: >-
-  Secrets And Headers Review — Use during a security review.
+  Check secrets exposure (repo, client bundle, logs) and security headers/CSP. Use before release or when touching config/env.
 ---
 
 ## Секрети

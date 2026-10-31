@@ -1,7 +1,7 @@
 ---
 name: seo-testing
 description: >-
-  SEO Testing — Use when writing or running tests.
+  Test metadata, canonical, hreflang, sitemap, robots, and structured data. Use after SEO-affecting changes.
 ---
 
 ## Категорія тестів (розділ тестування проєктного спеку)

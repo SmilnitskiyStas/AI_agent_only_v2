@@ -18,7 +18,7 @@ must_not:
   - Invent business facts, results, or data that the spec does not provide
 
 default_model_tier: reasoning
-allowed_model_tiers: [standard, reasoning]
+allowed_model_tiers: [standard, reasoning, frontier]
 
 risk_escalation:
   architecture: reasoning
@@ -46,6 +46,9 @@ tools: [read, search, edit]
 skills:
   - workflow/create-adr
   - workflow/decompose-spec
+preload_skills: [workflow/create-adr]
+runtime_hints:
+  max_turns: 40
 read_only: false
 ---
 

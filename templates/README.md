@@ -22,6 +22,12 @@ terse. The reasoning behind a field belongs in the matching `workflow/*.md` or
 | `known-issue-template.md` | one known-issues.md entry | — |
 | `known-issues-doc-template.md` | the whole known-issues.md skeleton | — |
 
+## Runtime config templates
+
+| Template | For | Schema |
+|---|---|---|
+| `hooks-config-template.yaml` | a consuming project's `.ai/hooks.config.yaml` skeleton | `schemas/hook.schema.json` (per-hook `config_keys`) |
+
 ## Content templates
 
 `case-study-template.md`, `service-page-template.md`, `industry-page-template.md`,

@@ -1,0 +1,9 @@
+# Dogfooding this repo's own path-deny-list hook — see hooks/path-deny-list.md.
+# dependency-gate is not relevant here (this repo ships no app dependencies,
+# hooks/dependency-gate.md: applies_to: consuming_project) so approved_packages
+# is left empty on purpose.
+deny_paths:
+  - .claude/**
+  - .codex/**
+approved_packages: []
+task_log_dir: .ai/logs/tasks

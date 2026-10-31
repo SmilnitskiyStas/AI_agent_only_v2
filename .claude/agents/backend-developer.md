@@ -3,14 +3,8 @@ name: backend-developer
 description: Implements a standalone backend service — API endpoints, application services, domain logic, integrations, backend tests. Use instead of fullstack-developer when the backend is a separate service heavy enough to justify its own responsibility, not a light layer colocated with the frontend.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit, Bash
-skills:
-  - create-api-endpoint
-  - create-service-layer
-  - create-dto
-  - add-validation
-  - write-backend-tests
-  - create-contract
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill
+maxTurns: 80
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/backend-developer.md

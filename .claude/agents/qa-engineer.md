@@ -3,15 +3,8 @@ name: qa-engineer
 description: Owns the test suites — unit, component, e2e, SEO — plus cross-browser checks and quality thresholds.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit, Bash
-skills:
-  - e2e-testing
-  - regression-testing
-  - cross-browser-testing
-  - lighthouse-testing
-  - seo-testing
-  - manual-test-checklist
-  - root-cause-analysis
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill
+maxTurns: 60
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/qa-engineer.md

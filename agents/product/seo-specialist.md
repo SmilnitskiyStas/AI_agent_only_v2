@@ -43,6 +43,9 @@ skills:
   - seo/configure-sitemap-and-robots
   - seo/plan-keyword-clusters
   - seo/plan-blog-taxonomy
+preload_skills: []
+runtime_hints:
+  max_turns: 30
 read_only: false
 ---
 

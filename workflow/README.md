@@ -20,6 +20,8 @@ link to them.
 | `review-policy.md` | review pipeline, orchestration, anti-ping-pong |
 | `escalation-policy.md` | when to stop and ask a human or raise the tier |
 | `human-gates.md` | actions that always require explicit human approval |
+| `hooks-policy.md` | what a hook may/must never do; how `hooks/` compiles to `.claude/settings.hooks.json` |
+| `cross-runtime-delegation.md` | dispatching a task to Codex CLI in a worktree, review, human-gated merge |
 
 ## Non-goals
 

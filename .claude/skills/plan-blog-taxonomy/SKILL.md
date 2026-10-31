@@ -1,7 +1,7 @@
 ---
 name: plan-blog-taxonomy
 description: >-
-  Plan Blog Taxonomy — Use when implementing technical SEO or planning content strategy.
+  Define blog categories, tags and topic clusters. Use when planning a content structure.
 x-generated-from: skills/seo/plan-blog-taxonomy/SKILL.md
 ---
 

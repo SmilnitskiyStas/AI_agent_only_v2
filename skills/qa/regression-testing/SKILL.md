@@ -1,7 +1,7 @@
 ---
 name: regression-testing
 description: >-
-  Regression Testing — Use when writing or running tests.
+  Pick and run the regression set for a change and record gaps. Use after a bug fix or a refactor.
 ---
 
 ## Після зміни контенту (MDX/CMS-запис)

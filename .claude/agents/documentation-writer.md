@@ -3,9 +3,8 @@ name: documentation-writer
 description: Maintains living project docs and human-facing root documents. Reflects reality, not intent.
 model: haiku
 effort: low
-tools: Read, Grep, Glob, Write, Edit
-skills:
-  - resolve-known-issue
+tools: Read, Grep, Glob, Write, Edit, Skill
+maxTurns: 30
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/documentation/documentation-writer.md

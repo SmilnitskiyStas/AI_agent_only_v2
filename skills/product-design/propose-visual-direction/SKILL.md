@@ -1,7 +1,7 @@
 ---
 name: propose-visual-direction
 description: >-
-  Propose Visual Direction — Use during the discovery phase — positioning, IA, content model.
+  Prepare 2-3 visual directions with a recommendation. Use before design tokens are defined.
 ---
 
 ## Purpose

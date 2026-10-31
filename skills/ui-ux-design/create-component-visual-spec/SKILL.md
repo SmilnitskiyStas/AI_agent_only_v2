@@ -1,7 +1,7 @@
 ---
 name: create-component-visual-spec
 description: >-
-  Create Component Visual Spec — Use when producing the design foundation — tokens, specs, theme, motion.
+  Specify a component's variants, states, spacing and tokens so it can be implemented without guessing. Use when designing UI components.
 ---
 
 ## Purpose

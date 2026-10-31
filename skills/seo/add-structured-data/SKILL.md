@@ -1,7 +1,7 @@
 ---
 name: add-structured-data
 description: >-
-  Add Structured Data — Use when implementing technical SEO or planning content strategy.
+  Choose and add JSON-LD only where it matches visible content. Use when implementing rich-result markup.
 ---
 
 ## Типи JSON-LD за контентом

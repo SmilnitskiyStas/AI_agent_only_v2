@@ -5,6 +5,7 @@ model: haiku
 effort: low
 tools: Read, Grep, Glob
 disallowedTools: Write, Edit
+maxTurns: 12
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/control/requirements-analyst.md

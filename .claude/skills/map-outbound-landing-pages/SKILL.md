@@ -1,7 +1,7 @@
 ---
 name: map-outbound-landing-pages
 description: >-
-  Map Outbound Landing Pages — Use when shaping conversion structure — hero/CTA, forms, analytics.
+  Map campaigns to dedicated landing pages with UTM parameters. Use when planning outbound or paid campaigns.
 x-generated-from: skills/cro/map-outbound-landing-pages/SKILL.md
 ---
 

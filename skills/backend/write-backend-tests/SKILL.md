@@ -1,7 +1,7 @@
 ---
 name: write-backend-tests
 description: >-
-  Write Backend Tests — Use when implementing a standalone backend service.
+  Write unit and integration tests for services and endpoints: happy path, not-found, conflict, auth guard. Use after implementing backend logic.
 ---
 
 ## Налаштування

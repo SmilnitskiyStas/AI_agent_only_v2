@@ -2,7 +2,7 @@
 
 name = "accessibility-specialist"
 description = "WCAG 2.2 AA audit of design specs and implementation. Reviews specs before build, not only after."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "read-only"
 developer_instructions = """
@@ -38,10 +38,10 @@ Default: standard (allowed: cheap, standard). Escalation/downgrade: workflow/mod
 
 ## Skills
 Apply these skills when relevant:
-- `keyboard-and-focus-review` — Keyboard And Focus Review — Use during a WCAG 2.2 AA review of design specs or built UI.
-- `semantic-html-aria-review` — Semantic HTML ARIA Review — Use during a WCAG 2.2 AA review of design specs or built UI.
-- `color-contrast-and-motion-review` — Color Contrast And Motion Review — Use during a WCAG 2.2 AA review of design specs or built UI.
-- `accessible-components-review` — Accessible Components Review — Use during a WCAG 2.2 AA review of design specs or built UI.
+- `keyboard-and-focus-review` — Verify keyboard-only operation: tab order, visible focus, skip links, no keyboard traps. Use when reviewing navigation, forms, or overlays for accessibility.
+- `semantic-html-aria-review` — Review markup for semantic HTML, correct landmarks/labels, and ARIA used only where needed. Use when auditing page structure or form accessibility.
+- `color-contrast-and-motion-review` — Check text/UI contrast ratios, text scaling, and reduced-motion handling. Use when reviewing design tokens, a visual spec, or animated UI for WCAG 2.2 AA.
+- `accessible-components-review` — Audit interactive components (modal, menu, tabs, accordion, dropdown) for WCAG 2.2 AA behavior and ARIA patterns. Use when reviewing a built or specced component for accessibility.
 
 ## Handoff
 May hand off to: frontend-developer, ui-ux-designer, project-manager. A blocker always goes through project-manager.

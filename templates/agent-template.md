@@ -20,7 +20,7 @@ must_not:
   - <...>
 
 default_model_tier: <cheap|standard|reasoning>
-allowed_model_tiers: [cheap, standard, reasoning]
+allowed_model_tiers: [cheap, standard, reasoning]   # add frontier only for roles that may need it
 
 risk_escalation:               # optional — only list risks that change the tier
   security: reasoning
@@ -40,7 +40,11 @@ handoff_targets:               # agent ids this role may hand to directly
   - project-manager
 
 tools: [read, search, edit, shell, run-tests]   # optional — omit to inherit runtime default
-skills: []                     # skill ids under skills/
+skills: []                     # skill ids under skills/ — discoverable on demand via their description
+preload_skills: []             # 0-2 skills injected IN FULL at every spawn (costs tokens) — keep minimal
+runtime_hints:                 # optional token/safety hints; adapters map what their runtime supports
+  max_turns: 40                # cap runaway work
+  # omit_project_instructions: true   # skip CLAUDE.md for fully-briefed read-only agents
 read_only: false
 # when_to_use: <disambiguation vs an overlapping role>
 ---

@@ -41,6 +41,9 @@ handoff_targets:
 
 tools: [read, search, edit, shell]
 skills: []
+preload_skills: []
+runtime_hints:
+  max_turns: 60
 read_only: false
 ---
 

@@ -3,12 +3,8 @@ name: cro-specialist
 description: Owns conversion architecture — hero/CTA structure, lead-form friction, analytics event taxonomy.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit
-skills:
-  - design-hero-cta-structure
-  - design-lead-form-friction
-  - define-analytics-event-taxonomy
-  - map-outbound-landing-pages
+tools: Read, Grep, Glob, Write, Edit, Skill
+maxTurns: 30
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/product/cro-specialist.md

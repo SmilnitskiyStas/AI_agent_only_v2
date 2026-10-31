@@ -2,7 +2,7 @@
 
 name = "context-manager"
 description = "Assembles the minimum-sufficient context package for a task — references over copies, retrieval over whole-file reads."
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 model_reasoning_effort = "low"
 sandbox_mode = "read-only"
 developer_instructions = """

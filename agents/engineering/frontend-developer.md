@@ -51,6 +51,9 @@ skills:
   - frontend/create-form
   - frontend/integrate-content
   - frontend/add-motion-animation
+preload_skills: []
+runtime_hints:
+  max_turns: 80
 read_only: false
 ---
 

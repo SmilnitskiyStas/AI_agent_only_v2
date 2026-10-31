@@ -1,9 +1,9 @@
 # Model routing
 
-The shared layer never names a vendor model. It uses three tiers (spec §14):
+The shared layer never names a vendor model. It uses three tiers plus one optional escalation tier (spec §14):
 
 ```
-cheap   standard   reasoning
+cheap   standard   reasoning   (frontier — optional, escalation only)
 ```
 
 Concrete model per runtime is resolved only in `adapters/<runtime>/model-map.yaml`.
@@ -19,6 +19,7 @@ Concrete model per runtime is resolved only in `adapters/<runtime>/model-map.yam
 | `cheap` | routing, PM ops, status updates, file discovery, simple research, summarization, docs sync, mechanical edits, context filtering, basic classification |
 | `standard` | ordinary coding: frontend, backend, DB changes, normal debugging, tests, normal review, UI implementation |
 | `reasoning` | architecture, hard debugging, distributed systems, security-sensitive design, financial flows, destructive migrations, concurrency, offline sync, complex refactors, cross-system design, hard ambiguity |
+| `frontier` | the hardest, longest-running work where `reasoning` has already failed or the blast radius is large (critical architecture, security-critical design). No agent defaults to it; it is reached only by escalation, and may be billed differently by the runtime |
 
 ## Resolution
 

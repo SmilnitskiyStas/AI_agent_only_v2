@@ -1,7 +1,7 @@
 ---
 name: design-hero-cta-structure
 description: >-
-  Design Hero CTA Structure — Use when shaping conversion structure — hero/CTA, forms, analytics.
+  Decide hero content, CTA hierarchy and placement. Use when designing or reworking a landing page's first screen.
 x-generated-from: skills/cro/design-hero-cta-structure/SKILL.md
 ---
 

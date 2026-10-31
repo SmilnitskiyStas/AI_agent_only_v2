@@ -27,10 +27,10 @@ function generateSkill(skill) {
   return rewriteRefs(`---\n${fm}---\n${m[2]}`, { projectMode: isProjectMode() });
 }
 
-export function syncSkills({ check }) {
+export function syncSkills({ check, skillFilter = null }) {
   const dir = isProjectMode() ? pp(SKILLS_TARGET_DIR) : p(SKILLS_TARGET_DIR);
   mkdirSync(dir, { recursive: true });
-  const skills = listSharedSkills();
+  const skills = listSharedSkills().filter((s) => !skillFilter || skillFilter(s.id));
 
   const wantedSlugs = new Set();
   let drift = 0;

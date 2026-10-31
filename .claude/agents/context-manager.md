@@ -3,10 +3,11 @@ name: context-manager
 description: Assembles the minimum-sufficient context package for a task — references over copies, retrieval over whole-file reads.
 model: haiku
 effort: low
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, Skill
 disallowedTools: Write, Edit
 skills:
   - context-loader
+maxTurns: 15
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/control/context-manager.md

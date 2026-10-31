@@ -48,6 +48,9 @@ skills:
   - qa/seo-testing
   - qa/manual-test-checklist
   - workflow/root-cause-analysis
+preload_skills: []
+runtime_hints:
+  max_turns: 60
 read_only: false
 ---
 

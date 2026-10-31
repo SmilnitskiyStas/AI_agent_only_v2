@@ -3,16 +3,16 @@ name: project-architect
 description: Owns architecture decisions, ADRs, and decomposition of the project spec into tasks. Does not write business code or UI.
 model: opus
 effort: high
-tools: Read, Grep, Glob, Write, Edit
+tools: Read, Grep, Glob, Write, Edit, Skill
 skills:
   - create-adr
-  - decompose-spec
+maxTurns: 40
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/control/project-architect.md
      Regenerate with: node scripts/sync-agents.mjs -->
 
-> Model tier: **reasoning** (allowed: standard, reasoning). Escalation and downgrade rules: workflow/model-routing.md.
+> Model tier: **reasoning** (allowed: standard, reasoning, frontier). Escalation and downgrade rules: workflow/model-routing.md.
 
 # Project Architect
 

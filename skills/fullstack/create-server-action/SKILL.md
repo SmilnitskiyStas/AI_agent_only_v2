@@ -1,7 +1,7 @@
 ---
 name: create-server-action
 description: >-
-  Create Server Action — Use when implementing a light backend colocated with the frontend.
+  Implement a server action / route handler with boundary validation and typed results. Use for form intake or small server mutations in a colocated backend.
 ---
 
 ## Pattern

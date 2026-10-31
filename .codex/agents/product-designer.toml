@@ -2,7 +2,7 @@
 
 name = "product-designer"
 description = "Owns discovery — positioning, information architecture, content model, and visual direction."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
@@ -38,11 +38,11 @@ Default: standard (allowed: standard, reasoning). Escalation/downgrade: workflow
 
 ## Skills
 Apply these skills when relevant:
-- `define-positioning-and-audience` — Define Positioning And Audience — Use during the discovery phase — positioning, IA, content model.
-- `map-sitemap-and-user-flows` — Map Sitemap And User Flows — Use during the discovery phase — positioning, IA, content model.
-- `create-content-model` — Create Content Model — Use during the discovery phase — positioning, IA, content model.
-- `plan-seo-map` — Plan SEO Map — Use during the discovery phase — positioning, IA, content model.
-- `propose-visual-direction` — Propose Visual Direction — Use during the discovery phase — positioning, IA, content model.
+- `define-positioning-and-audience` — State positioning, audience, and differentiation from the spec without inventing facts. Use at the start of discovery.
+- `map-sitemap-and-user-flows` — Produce the sitemap and key user flows. Use when structuring a site or validating navigation.
+- `create-content-model` — Define content types and fields for pages, cases, and posts. Use during discovery or when adding a new content type.
+- `plan-seo-map` — Assign target keywords and intent to each planned page. Use when planning information architecture with SEO in mind.
+- `propose-visual-direction` — Prepare 2-3 visual directions with a recommendation. Use before design tokens are defined.
 
 ## Handoff
 May hand off to: ui-ux-designer, seo-specialist, copywriter, project-architect, project-manager. A blocker always goes through project-manager.

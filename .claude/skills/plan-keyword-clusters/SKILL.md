@@ -1,7 +1,7 @@
 ---
 name: plan-keyword-clusters
 description: >-
-  Plan Keyword Clusters — Use when implementing technical SEO or planning content strategy.
+  Build keyword clusters per locale mapped to pages. Use when planning content or SEO strategy.
 x-generated-from: skills/seo/plan-keyword-clusters/SKILL.md
 ---
 

@@ -41,6 +41,9 @@ tools: [read, search, edit]
 skills:
   - workflow/update-task-status
   - workflow/create-handoff
+preload_skills: [workflow/update-task-status]
+runtime_hints:
+  max_turns: 20
 read_only: false
 ---
 

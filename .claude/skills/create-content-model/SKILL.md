@@ -1,7 +1,7 @@
 ---
 name: create-content-model
 description: >-
-  Create Content Model — Use during the discovery phase — positioning, IA, content model.
+  Define content types and fields for pages, cases, and posts. Use during discovery or when adding a new content type.
 x-generated-from: skills/product-design/create-content-model/SKILL.md
 ---
 

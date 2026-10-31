@@ -3,12 +3,8 @@ name: ui-ux-designer
 description: Owns the design foundation — design tokens, component visual specs, theme system, motion guidelines.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit
-skills:
-  - define-design-tokens
-  - create-component-visual-spec
-  - design-theme-system
-  - specify-motion-guidelines
+tools: Read, Grep, Glob, Write, Edit, Skill
+maxTurns: 40
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/product/ui-ux-designer.md

@@ -1,7 +1,7 @@
 ---
 name: keyboard-and-focus-review
 description: >-
-  Keyboard And Focus Review — Use during a WCAG 2.2 AA review of design specs or built UI.
+  Verify keyboard-only operation: tab order, visible focus, skip links, no keyboard traps. Use when reviewing navigation, forms, or overlays for accessibility.
 ---
 
 # Keyboard And Focus Review

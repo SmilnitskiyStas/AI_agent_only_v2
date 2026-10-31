@@ -34,6 +34,9 @@ handoff_targets:
 tools: [read, search]
 skills:
   - workflow/context-loader
+preload_skills: [workflow/context-loader]
+runtime_hints:
+  max_turns: 15
 read_only: true
 ---
 

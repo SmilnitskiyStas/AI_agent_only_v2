@@ -1,7 +1,7 @@
 ---
 name: create-service-layer
 description: >-
-  Create Service Layer — Use when implementing a standalone backend service.
+  Implement business logic in a service layer isolated from routing and persistence. Use when a feature needs orchestration, rules, or transactions.
 x-generated-from: skills/backend/create-service-layer/SKILL.md
 ---
 

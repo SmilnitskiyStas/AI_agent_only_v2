@@ -2,7 +2,7 @@
 
 name = "frontend-developer"
 description = "Implements the user-facing web layer — pages, sections, components, forms, i18n, theming, client interactivity."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
@@ -51,11 +51,11 @@ Default: standard (allowed: cheap, standard, reasoning). Escalation/downgrade: w
 
 ## Skills
 Apply these skills when relevant:
-- `create-page-route` — Create Page Route — Use when building the user-facing web layer.
-- `create-section-component` — Create Section Component — Use when building the user-facing web layer.
-- `create-form` — Create Form — Use when building the user-facing web layer.
-- `integrate-content` — Integrate Content — Use when building the user-facing web layer.
-- `add-motion-animation` — Add Motion Animation — Use when building the user-facing web layer.
+- `create-page-route` — Add a route/page following the project's routing, i18n and metadata conventions. Use when creating a new page.
+- `create-section-component` — Build a reusable page-section component from a spec using design tokens. Use when implementing a visual section.
+- `create-form` — Build a form with client validation sharing the server schema, with loading/error/success states. Use when adding or changing a form.
+- `integrate-content` — Wire typed content (files/MDX/CMS) into components instead of hardcoding copy. Use when a component needs text or structured content.
+- `add-motion-animation` — Implement UI motion per the motion guidelines, honoring prefers-reduced-motion. Use when adding transitions or animation.
 
 ## Handoff
 May hand off to: qa-engineer, accessibility-specialist, ui-ux-designer, project-manager. A blocker always goes through project-manager.

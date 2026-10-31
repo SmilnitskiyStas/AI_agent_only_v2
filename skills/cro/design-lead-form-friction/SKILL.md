@@ -1,7 +1,7 @@
 ---
 name: design-lead-form-friction
 description: >-
-  Design Lead Form Friction — Use when shaping conversion structure — hero/CTA, forms, analytics.
+  Choose form fields and steps by weighing completeness against conversion. Use when designing or simplifying a lead/contact form.
 ---
 
 # Design Lead Form Friction

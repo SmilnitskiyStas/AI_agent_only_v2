@@ -77,3 +77,22 @@ Apply in order:
 - Making an architectural decision without checking accepted ADRs.
 - Stepping on a documented known issue because the file was not checked.
 - Pasting a whole file when a symbol reference would do.
+
+## Session commands (Claude Code) — which one to reach for
+
+| Situation | Command | Why |
+|---|---|---|
+| Unrelated new task | `/clear` (`/rename` first) | Free — stale context is paid on every later message |
+| Same task, context heavy | `/compact <what to keep>` | It reads the whole conversation once (a large request itself) — do it before a long idle, not after |
+| Quick side question | `/btw <question>` | Answered without growing the conversation |
+| Verbose side work (tests, logs, big search) | subagent or `/subtask <task>` | Only the summary returns |
+| Wrong direction | `Esc`, then `/rewind` | Cheaper than arguing it back |
+| Try an alternative | `/branch` or `/fork` | Original stays intact |
+| Where did tokens go? | `/context`, `/usage` (press `f` to apply fixes), `/skill-doctor` | Measure before tuning |
+
+Limits worth knowing: `/compact`, `/clear` and `/model` are built-ins — a skill, agent or
+hook **cannot run them**. Hooks can only block compaction (`PreCompact`, exit 2) or
+re-inject context after it (`SessionStart` with matcher `compact`). Tune the threshold with
+`/autocompact <n>` or `autoCompactWindow`; put what must survive in the project's
+`# Compact instructions` section (see `CLAUDE.template.md`). Set
+`CLAUDE_CODE_SUBAGENT_EFFORT` rather than leaving subagents at the session's effort.

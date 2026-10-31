@@ -1,7 +1,7 @@
 ---
 name: write-blog-post
 description: >-
-  Write Blog Post — Use when writing page copy, case studies, or blog content.
+  Draft a blog article from a topic brief: structure, internal links, CTA, metadata. Use when asked for a new article or draft.
 ---
 
 ## Обов'язкові елементи (розділ структури блог-статті проєктного спеку)

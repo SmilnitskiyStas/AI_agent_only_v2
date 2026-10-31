@@ -47,6 +47,9 @@ skills:
   - product-design/create-content-model
   - product-design/plan-seo-map
   - product-design/propose-visual-direction
+preload_skills: []
+runtime_hints:
+  max_turns: 40
 read_only: false
 ---
 

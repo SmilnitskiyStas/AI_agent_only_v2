@@ -2,7 +2,7 @@
 
 name = "requirements-analyst"
 description = "Runs a grill-me pass on an ambiguous or risky request — surfaces unknowns, edge cases, and the decisions a human must make."
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 model_reasoning_effort = "low"
 sandbox_mode = "read-only"
 developer_instructions = """

@@ -17,7 +17,7 @@ must_not:
   - Add indexes speculatively without a query that needs them
 
 default_model_tier: standard
-allowed_model_tiers: [cheap, standard, reasoning]
+allowed_model_tiers: [cheap, standard, reasoning, frontier]
 
 risk_escalation:
   migration: reasoning
@@ -50,6 +50,9 @@ skills:
   - database/create-migration
   - database/create-indexes
   - database/seed-data
+preload_skills: []
+runtime_hints:
+  max_turns: 60
 read_only: false
 when_to_use: Use with backend-developer instead of fullstack-developer when the data model is large or complex enough (many entities, intricate relationships, performance-sensitive queries) to justify its own responsibility.
 ---

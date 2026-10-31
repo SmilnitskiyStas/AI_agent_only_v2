@@ -1,21 +1,27 @@
 # Codex CLI model map — tier -> concrete model + reasoning effort.
 # The ONLY place a Codex model name appears.
-# Values must be valid for the installed Codex CLI. Verified against codex-cli 0.144.1
-# (2026-08-28) from ~/.codex/models_cache.json: gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna,
-# gpt-5.5, gpt-5.4, gpt-5.4-mini. Reasoning effort: low | medium | high.
+# Verified 2026-10-31 against codex-cli 0.154.0 (~/.codex/models_cache.json):
+#   gpt-6-luna    "Fast and affordable model for easier tasks."
+#   gpt-6.1-sol   "Latest workhorse model for coding and everyday work."
+#   gpt-6-astra   "Frontier intelligence for the most demanding work."
+#   (also listed: gpt-6.1-terra — description gives no role, so it is not mapped;
+#    gpt-6-sol "previous generation workhorse"; gpt-5.6-* "older generation".)
+# Reasoning effort accepted: low | medium | high | xhigh | max (| ultra on sol/astra/terra).
 #
-# Codex model names change roughly per release — see `notice.model_migrations` in
-# ~/.codex/config.toml. Re-verify on upgrade; `node scripts/doctor.mjs` flags a missing tier.
+# Codex model names change roughly per release — re-verify on upgrade;
+# `node scripts/doctor.mjs` flags a missing tier.
 
 tiers:
-  cheap: gpt-5.6-luna
-  standard: gpt-5.6-terra
-  reasoning: gpt-5.6-sol
+  cheap: gpt-6-luna
+  standard: gpt-6.1-sol
+  reasoning: gpt-6.1-sol
+  frontier: gpt-6-astra
 
 effort:
   cheap: low
   standard: medium
   reasoning: high
+  frontier: xhigh
 
 # Codex per-agent sandbox. Adapter picks: read_only agents -> read-only; agents with
 # edit/shell capability -> workspace-write; others -> read-only. Never danger-full-access

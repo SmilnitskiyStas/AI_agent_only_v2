@@ -1,7 +1,7 @@
 ---
 name: add-motion-animation
 description: >-
-  Add Motion Animation — Use when building the user-facing web layer.
+  Implement UI motion per the motion guidelines, honoring prefers-reduced-motion. Use when adding transitions or animation.
 ---
 
 ## Purpose

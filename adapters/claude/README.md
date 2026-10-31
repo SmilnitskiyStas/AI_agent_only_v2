@@ -8,6 +8,7 @@ Generates native Claude Code config from the shared source of truth.
 |---|---|---|
 | `agents/**/*.md` | `.claude/agents/<id>.md` | `adapters/claude/generate.mjs` |
 | `skills/**/SKILL.md` | `.claude/skills/<slug>/SKILL.md` | `adapters/claude/generate-skills.mjs` |
+| `hooks/*.md` + `hooks/scripts/**` | `.claude/hooks/**` + `.claude/settings.hooks.json` | `adapters/claude/generate-hooks.mjs` |
 
 Run `node scripts/sync-agents.mjs` (or `--check` in CI). Generated files carry a
 `GENERATED — DO NOT EDIT` header; edit the source and re-sync.
@@ -33,6 +34,13 @@ Run `node scripts/sync-agents.mjs` (or `--check` in CI). Generated files carry a
 
 The only place a Claude model name appears. Verified valid for `claude` 2.1.197.
 See `../COMPATIBILITY.md` for the tier table.
+
+## Hooks
+
+`.claude/settings.hooks.json` is a mergeable fragment, **not** `.claude/settings.json`
+itself — the generator never writes that file (see "Not generated" below). Wiring the
+generated hooks in is an explicit, separate step:
+`node scripts/apply-hook-settings.mjs --apply` (`../../workflow/hooks-policy.md`).
 
 ## Not generated
 

@@ -1,7 +1,7 @@
 ---
 name: create-form
 description: >-
-  Create Form — Use when building the user-facing web layer.
+  Build a form with client validation sharing the server schema, with loading/error/success states. Use when adding or changing a form.
 x-generated-from: skills/frontend/create-form/SKILL.md
 ---
 

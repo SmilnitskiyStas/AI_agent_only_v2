@@ -1,7 +1,7 @@
 ---
 name: seo-testing
 description: >-
-  SEO Testing — Use when writing or running tests.
+  Test metadata, canonical, hreflang, sitemap, robots, and structured data. Use after SEO-affecting changes.
 x-generated-from: skills/qa/seo-testing/SKILL.md
 ---
 

@@ -3,14 +3,8 @@ name: fullstack-developer
 description: Implements a light backend colocated with the frontend — server actions / route handlers, data model, persistence, email, content layer. Use instead of backend-developer + database-engineer when the backend is a light layer colocated with the frontend (server actions / route handlers, a modest data model), not a standalone service.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Write, Edit, Bash
-skills:
-  - create-server-action
-  - create-data-schema
-  - add-validation
-  - integrate-email-notifications
-  - write-fullstack-tests
-  - create-contract
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill
+maxTurns: 80
 ---
 
 <!-- GENERATED — DO NOT EDIT DIRECTLY. Source: agents/engineering/fullstack-developer.md

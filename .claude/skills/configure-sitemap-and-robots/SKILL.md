@@ -1,7 +1,7 @@
 ---
 name: configure-sitemap-and-robots
 description: >-
-  Configure Sitemap And Robots — Use when implementing technical SEO or planning content strategy.
+  Configure sitemap.xml, robots.txt, and noindex rules for private/technical pages. Use when setting up or changing crawl rules.
 x-generated-from: skills/seo/configure-sitemap-and-robots/SKILL.md
 ---
 

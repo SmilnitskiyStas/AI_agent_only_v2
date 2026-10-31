@@ -11,7 +11,10 @@ implementation agent
 ```
 
 **The reviewer is never the same agent session that did the implementation.** Spawn a
-fresh reviewer.
+fresh reviewer. A task delegated to Codex (`cross-runtime-delegation.md`) satisfies
+this trivially — the dispatching Claude session reading Codex's diff on `collect` **is**
+the independent review step; it does not additionally need a same-vendor re-review
+before the human-gated merge.
 
 ## Orchestration (spec §30)
 
