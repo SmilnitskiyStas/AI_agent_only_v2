@@ -68,7 +68,10 @@ test("agent-run-log can be switched off and survives garbage stdin", () => {
   const r = spawnSync(process.execPath, [join(ROOT, "hooks/scripts/agent-run-log.mjs")], { input: JSON.stringify({ cwd: d, agent_type: "x", agent_transcript_path: transcript(d) }), encoding: "utf8" });
   assert.equal(r.status, 0);
   assert.ok(!existsSync(join(d, ".ai/logs/agent-runs.jsonl")));
-  assert.equal(spawnSync(process.execPath, [join(ROOT, "hooks/scripts/agent-run-log.mjs")], { input: "garbage", encoding: "utf8" }).status, 0);
+  // garbage must neither crash nor write — and must run in a temp cwd, never the real repo
+  const g = spawnSync(process.execPath, [join(ROOT, "hooks/scripts/agent-run-log.mjs")], { input: "garbage", encoding: "utf8", cwd: d });
+  assert.equal(g.status, 0);
+  assert.ok(!existsSync(join(d, ".ai/logs/agent-runs.jsonl")));
   rmSync(d, { recursive: true, force: true });
 });
 

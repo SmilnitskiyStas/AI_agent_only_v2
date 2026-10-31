@@ -11,6 +11,8 @@ try {
   const cfg = loadHooksConfig(cwd);
   if (String(cfg.agent_run_log || "on").toLowerCase() === "off") allow();
 
+  // nothing to attribute (malformed/foreign event) — do not write an empty record
+  if (!input.agent_type && !input.agent_transcript_path) allow();
   const usage = summarizeTranscript(input.agent_transcript_path);
   const record = {
     ts: new Date().toISOString(),
