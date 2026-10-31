@@ -47,6 +47,10 @@ CLAUDE.template.md  AGENTS.template.md
 node scripts/doctor.mjs           # перевірити середовище (claude, codex, версії, конфіг)
 node scripts/sync-agents.mjs      # згенерувати .claude/ і .codex/ зі спільних джерел
 node scripts/validate-config.mjs  # перевірити схему й крос-посилання (non-zero при помилці)
+node --test "tests/unit/*.test.mjs"  # unit-тести (yaml, схеми, refs, агенти, hooks, плагін)
+node scripts/build-plugin.mjs --profile backend-service   # зібрати тестовий Claude Code плагін у dist/plugin/
+claude plugin validate dist/plugin/ai-agent-library
+claude --plugin-dir dist/plugin/ai-agent-library          # спробувати плагін у живій сесії
 ```
 
 ### Claude Code

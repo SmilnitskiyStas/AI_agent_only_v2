@@ -17,3 +17,5 @@ jobs:
         run: node scripts/validate-config.mjs
       - name: adapter drift check
         run: node scripts/sync-agents.mjs --check
+      - name: unit tests
+        run: node --test "tests/unit/*.test.mjs"

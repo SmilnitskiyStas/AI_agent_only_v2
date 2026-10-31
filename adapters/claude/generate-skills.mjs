@@ -18,13 +18,13 @@ export function listSharedSkills() {
     .map((rel) => ({ id: rel.slice(0, -"/SKILL.md".length), slug: rel.split("/").at(-2), abs: join(base, rel) }));
 }
 
-function generateSkill(skill) {
+export function generateSkill(skill, { refPrefix = null } = {}) {
   const src = readFileSync(skill.abs, "utf8");
   // inject provenance into frontmatter
   const m = src.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (!m) throw new Error(`${skill.id}: SKILL.md has no frontmatter`);
   const fm = m[1].replace(/\n?$/, `\n${GEN_MARK} skills/${skill.id}/SKILL.md\n`);
-  return rewriteRefs(`---\n${fm}---\n${m[2]}`, { projectMode: isProjectMode() });
+  return rewriteRefs(`---\n${fm}---\n${m[2]}`, { projectMode: isProjectMode(), prefix: refPrefix });
 }
 
 export function syncSkills({ check, skillFilter = null }) {

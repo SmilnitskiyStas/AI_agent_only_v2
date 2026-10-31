@@ -1,3 +1,9 @@
 # git worktrees created by scripts/dispatch-codex.mjs — never committed, just checkouts
 # of branches that already exist in this repo's own history.
 .worktrees/
+
+# per-session working state written by compact-snapshot
+.ai/state/
+
+# built plugin test artifacts
+dist/

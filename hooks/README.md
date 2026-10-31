@@ -17,6 +17,8 @@ itself (it is project runtime state) — merge the fragment in explicitly with
 | `task-log-sync` | `Stop` | lifecycle | both |
 | `path-deny-list` | `PreToolUse` (`Write\|Edit\|MultiEdit`) | guardrail | both |
 | `dependency-gate` | `PreToolUse` (`Bash`) | gate | consuming_project |
+| `compact-snapshot` | `PreCompact` | lifecycle | both |
+| `compact-restore` | `SessionStart` (`compact`) | lifecycle | both |
 
 ## Runtime config
 

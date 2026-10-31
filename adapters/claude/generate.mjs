@@ -36,7 +36,7 @@ function description(data) {
   return d.replace(/\s+/g, " ").trim();
 }
 
-export function generate(agent, { modelMap }) {
+export function generate(agent, { modelMap, refPrefix = null, noPreload = false }) {
   const { data, body } = agent;
   const { model, effort } = resolveModel(data.default_model_tier, modelMap);
 
@@ -48,7 +48,7 @@ export function generate(agent, { modelMap }) {
   // Only preloaded skills are injected in full at spawn. The rest stay discoverable through
   // the Skill tool by their description — that is the token saving. Without preload_skills,
   // fall back to preloading everything (legacy behaviour).
-  const preload = data.preload_skills ?? data.skills ?? [];
+  const preload = noPreload ? [] : (data.preload_skills ?? data.skills ?? []);
   if (preload.length) fm.skills = preload.map((s) => s.split("/").pop());
   const h = data.runtime_hints || {};
   if (h.max_turns) fm.maxTurns = h.max_turns;
@@ -67,5 +67,5 @@ export function generate(agent, { modelMap }) {
     `Escalation and downgrade rules: workflow/model-routing.md.\n`;
 
   const out = `---\n${dumpYaml(fm)}\n---\n\n${header}${tierNote}\n${body.trim()}\n`;
-  return rewriteRefs(out, { projectMode: isProjectMode() });
+  return rewriteRefs(out, { projectMode: isProjectMode(), prefix: refPrefix });
 }
