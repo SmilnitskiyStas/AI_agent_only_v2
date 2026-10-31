@@ -14,6 +14,8 @@ try {
   // nothing to attribute (malformed/foreign event) — do not write an empty record
   if (!input.agent_type && !input.agent_transcript_path) allow();
   const usage = summarizeTranscript(input.agent_transcript_path);
+  // a stop with no model calls (internal/foreign subagent, missing transcript) would only skew averages
+  if (!usage.requests) allow();
   const record = {
     ts: new Date().toISOString(),
     session_id: input.session_id || null,

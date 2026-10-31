@@ -23,11 +23,12 @@ node .claude/hooks/lib/report-agent-runs.mjs $ARGUMENTS 2>&1 || true
 Reply with the report above exactly as it is, in a code block, and then at most three short
 lines:
 
-1. which agent spent the most tokens in total and per run;
-2. one concrete saving to try (e.g. an agent with high Avg/run on a `standard` model whose work
-   looks mechanical, a low Cache% suggesting cold-cache restarts, or tool-heavy runs that could
-   use a narrower brief);
-3. a reminder that main-session tokens are not included — see `/usage`.
+1. where the tokens actually went — compare the subagent total with the "Main session" section
+   (the main session usually dominates);
+2. one concrete saving to try: a large "Context carried" means handoff-session + `/clear`;
+   several models in one session means stop switching models; otherwise an agent with high
+   Avg/run or low Cache%;
+3. plan limits and dollar cost are in `/usage`, not here.
 
 If the report says there is no run log, say how to enable it:
 `node scripts/apply-hook-settings.mjs --apply --local --only agent-run-log`.
