@@ -38,7 +38,10 @@ for (const a of agents) w(`agents/${a.data.id}.md`, claude.generate(a, { modelMa
 
 // skills (flat slug dirs, same as the project adapter)
 const skills = listSharedSkills().filter((s) => !skillFilter || skillFilter(s.id));
-for (const s of skills) w(`skills/${s.slug}/SKILL.md`, generateSkill(s, { refPrefix: PREFIX }));
+// Skills that run bundled scripts reference them under .claude/hooks/lib/ (project layout);
+// in a plugin the same files live under hooks/scripts/lib/.
+const pluginPaths = (text) => text.split(".claude/hooks/lib/").join(`${PREFIX}/hooks/scripts/lib/`);
+for (const s of skills) w(`skills/${s.slug}/SKILL.md`, pluginPaths(generateSkill(s, { refPrefix: PREFIX })));
 
 // support docs referenced by bodies
 for (const d of ["workflow", "schemas", "templates"]) cpSync(p(d), join(out, d), { recursive: true, filter: (src) => !/README\.md$/.test(src) || true });
