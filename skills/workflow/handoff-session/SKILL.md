@@ -12,7 +12,7 @@ description: >-
 
 ## Steps
 1. Summarize state in 15 lines or fewer: task ID and status; decisions made, each with its why; files changed; open questions and blockers; the exact next action.
-2. Overwrite `.ai/state/handoff.md`. Follow the fields of `.claude/templates/handoff-template.md` where they apply (Task, What was completed, What to do next, Important context, Risks / Blockers, Files to review, Definition of done).
+2. Overwrite `.ai/state/handoff.md`. Follow the fields of `templates/handoff-template.md` where they apply (Task, What was completed, What to do next, Important context, Risks / Blockers, Files to review, Definition of done).
 3. Tell the user they can now run `/clear`. This skill cannot run `/clear` or `/compact` itself; they are built-in commands.
 4. In the next session, read `.ai/state/handoff.md` first instead of whole task logs.
 
