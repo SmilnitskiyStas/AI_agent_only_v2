@@ -2,7 +2,7 @@
 // Build a Claude Code PLUGIN from the shared library, for trying it in a real session.
 //
 //   node scripts/build-plugin.mjs [--out dist/plugin/ai-agent-library] [--profile backend-service]
-//                                 [--hooks compact-snapshot,compact-restore,path-deny-list]
+//                                 [--hooks compact-snapshot,compact-restore,path-deny-list,agent-run-log]
 //   claude plugin validate dist/plugin/ai-agent-library
 //   claude --plugin-dir dist/plugin/ai-agent-library
 //
@@ -22,7 +22,7 @@ const opt = (name, dflt) => (args.includes(name) ? args[args.indexOf(name) + 1] 
 
 const NAME = "ai-agent-library";
 const out = resolve(opt("--out", `dist/plugin/${NAME}`));
-const hookIds = new Set(opt("--hooks", "compact-snapshot,compact-restore,path-deny-list").split(",").filter(Boolean));
+const hookIds = new Set(opt("--hooks", "compact-snapshot,compact-restore,path-deny-list,agent-run-log").split(",").filter(Boolean));
 const PREFIX = "${CLAUDE_PLUGIN_ROOT}";
 
 const { agents: all, problems } = loadAgents();

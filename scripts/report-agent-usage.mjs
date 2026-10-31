@@ -6,6 +6,10 @@
 //
 // Default dir: .claude/logs/tasks (falls back to .ai/logs/tasks). Task logs follow
 // templates/task-log-template.md — a YAML `model:` block and a YAML `metrics:` block.
+if (process.argv.includes("--runs")) {
+  await import("./report-agent-runs.mjs");
+  await new Promise(() => {}); // report-agent-runs exits the process itself
+}
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { p } from "./lib/core.mjs";

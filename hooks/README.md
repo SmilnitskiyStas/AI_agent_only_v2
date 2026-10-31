@@ -19,6 +19,7 @@ itself (it is project runtime state) — merge the fragment in explicitly with
 | `dependency-gate` | `PreToolUse` (`Bash`) | gate | consuming_project |
 | `compact-snapshot` | `PreCompact` | lifecycle | both |
 | `compact-restore` | `SessionStart` (`compact`) | lifecycle | both |
+| `agent-run-log` | `SubagentStop` | lifecycle | both |
 
 ## Runtime config
 

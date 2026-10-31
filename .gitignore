@@ -10,3 +10,6 @@ dist/
 
 # personal Claude Code settings
 .claude/settings.local.json
+
+# agent usage analytics (local, may be large)
+.ai/logs/agent-runs.jsonl
