@@ -4,8 +4,9 @@ description: >-
   Show subagent usage analytics — which agents ran, how many times, tokens spent, cache share
   and duration. Run it yourself as /agent-stats [--since 7d] [--agent <id>].
 disable-model-invocation: true
-model: haiku
-effort: low
+# No model/effort override on purpose: a different model has its own prompt cache, so a turn
+# switched to Haiku re-sends and re-caches the whole conversation (measured: 694k cache-write
+# tokens in a long session). Staying on the session model reads the warm cache instead.
 argument-hint: "[--since 7d|24h] [--agent <id>]"
 allowed-tools: Bash(node .claude/hooks/lib/report-agent-runs.mjs *)
 x-generated-from: skills/workflow/agent-stats/SKILL.md

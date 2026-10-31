@@ -96,3 +96,12 @@ re-inject context after it (`SessionStart` with matcher `compact`). Tune the thr
 `/autocompact <n>` or `autoCompactWindow`; put what must survive in the project's
 `# Compact instructions` section (see `CLAUDE.template.md`). Set
 `CLAUDE_CODE_SUBAGENT_EFFORT` rather than leaving subagents at the session's effort.
+
+## Do not switch the model for a cheap command in a long session
+
+Every model has its own prompt cache. A skill/command with a `model:` override (or `/model`
+mid-session) makes that turn re-send and re-cache the **entire** conversation on the other
+model. Measured on a ~700k-token session: one `model: haiku` command wrote 694k tokens to
+Haiku's cache; switching Sonnet 5 -> 5.5 mid-session cost another 2.3M cache-write tokens.
+Per-agent `model:` is fine — subagents start with a fresh, small context. For commands that
+run inside the main conversation, stay on the session model.

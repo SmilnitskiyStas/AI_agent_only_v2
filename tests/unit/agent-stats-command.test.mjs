@@ -12,8 +12,10 @@ test("agent-stats skill is a user-only, cheap command", () => {
   const { data, body } = parseFrontmatter(readFileSync(join(ROOT, "skills/workflow/agent-stats/SKILL.md"), "utf8"));
   assert.equal(data.name, "agent-stats");
   assert.equal(data["disable-model-invocation"], true, "Claude must not auto-run it");
-  assert.equal(data.model, "haiku");
-  assert.equal(data.effort, "low");
+  // A model override re-caches the whole conversation on another model's cache (measured
+  // 694k cache-write tokens for one /agent-stats run) — the command must stay on the session model.
+  assert.equal(data.model, undefined);
+  assert.equal(data.effort, undefined);
   assert.match(String(data["allowed-tools"]), /Bash\(node \.claude\/hooks\/lib\/report-agent-runs\.mjs/);
   assert.match(body, /report-agent-runs\.mjs \$ARGUMENTS/);
 });
