@@ -104,14 +104,20 @@ agents:
 An overlay naming an unknown agent, or producing a schema-invalid agent, fails the sync.
 Project agents and skills are never removed by a roster `--profile`.
 
-Update flow (git subtree gives a real `pull`; a plain copy works too):
+Update flow — from a checkout of the library (`git pull` there first):
 
 ```bash
-git subtree add  --prefix=.agent-system https://github.com/SmilnitskiyStas/AI_agent_only_v2.git main --squash   # first time
-git subtree pull --prefix=.agent-system https://github.com/SmilnitskiyStas/AI_agent_only_v2.git main --squash   # later
-node .agent-system/scripts/sync-agents.mjs --project . --profile backend-service
+node <library>/scripts/vendor-into.mjs <project>      # replaces <project>/.agent-system/ (first time too)
+cd <project>
+node .agent-system/scripts/sync-agents.mjs --project . [--profile backend-service]
 node .agent-system/scripts/validate-config.mjs --project .
 ```
 
-Do not `git pull` the library repo into a project: the histories are unrelated and the
-library's directories would be merged into the project root.
+`vendor-into` copies only what the generator needs (no generated `.claude/`, no tests/docs) and
+removes files the library dropped. Do not use `git subtree` for this: it would also import the
+library's own `.claude/`, which Claude Code can discover as duplicate skills and agents. And never
+`git pull` the library repo into a project: the histories are unrelated and its directories would be
+merged into the project root.
+
+Overlay extras: `exclude_agents: [id, ...]` drops library roles the project does not use (an unknown
+id fails the sync).

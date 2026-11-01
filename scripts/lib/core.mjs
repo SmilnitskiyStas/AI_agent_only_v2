@@ -109,6 +109,13 @@ function applyOverlay(agents, problems) {
     return;
   }
   const schema = loadJson("schemas/agent.schema.json");
+  // exclude_agents: library roles this project deliberately does not use (e.g. fullstack-developer
+  // in a project with a separate backend). Unknown ids are an error — a typo must not silently keep a role.
+  for (const id of overlay.exclude_agents || []) {
+    const i = agents.findIndex((x) => x.data.id === id);
+    if (i < 0) problems.push(`${OVERLAY_FILE}: exclude_agents lists unknown agent "${id}"`);
+    else agents.splice(i, 1);
+  }
   for (const [id, patch] of Object.entries(overlay.agents || {})) {
     const a = agents.find((x) => x.data.id === id);
     if (!a) { problems.push(`${OVERLAY_FILE}: unknown agent "${id}"`); continue; }

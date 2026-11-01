@@ -113,3 +113,38 @@ test("library mode ignores .ai/agents (only --project reads project extensions)"
   const r = spawnSync(process.execPath, [join(ROOT, "scripts/sync-agents.mjs"), "--check"], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+test("overlay exclude_agents removes library roles; unknown id is an error", () => {
+  const d = project();
+  writeFileSync(join(d, ".ai/agent-overlay.yaml"), "exclude_agents:\n  - fullstack-developer\n");
+  assert.equal(sync(d).status, 0);
+  assert.ok(!existsSync(join(d, ".claude/agents/fullstack-developer.md")));
+  assert.ok(existsSync(join(d, ".claude/agents/backend-developer.md")));
+  writeFileSync(join(d, ".ai/agent-overlay.yaml"), "exclude_agents:\n  - fullstack-developr\n");
+  const bad = sync(d);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /unknown agent "fullstack-developr"/);
+  rmSync(d, { recursive: true, force: true });
+});
+
+test("vendor-into copies a self-sufficient library without nested .claude, and the vendored copy syncs", () => {
+  const d = project();
+  const v = spawnSync(process.execPath, [join(ROOT, "scripts/vendor-into.mjs"), d], { encoding: "utf8" });
+  assert.equal(v.status, 0, v.stdout + v.stderr);
+  assert.ok(existsSync(join(d, ".agent-system/agents/control/task-intake.md")));
+  assert.ok(existsSync(join(d, ".agent-system/VENDOR.md")));
+  assert.ok(!existsSync(join(d, ".agent-system/.claude")), "never vendor generated output");
+  assert.ok(!existsSync(join(d, ".agent-system/tests")));
+  // stale files are removed on re-vendor
+  writeFileSync(join(d, ".agent-system/stale.txt"), "x");
+  spawnSync(process.execPath, [join(ROOT, "scripts/vendor-into.mjs"), d], { encoding: "utf8" });
+  assert.ok(!existsSync(join(d, ".agent-system/stale.txt")));
+  // the vendored generator, run from the project, produces project output incl. local agents
+  const s = spawnSync(process.execPath, [join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d], { encoding: "utf8" });
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+  assert.ok(existsSync(join(d, ".claude/agents/ai-agent-developer.md")));
+  assert.ok(existsSync(join(d, ".claude/agents/task-intake.md")));
+  const c = spawnSync(process.execPath, [join(d, ".agent-system/scripts/validate-config.mjs"), "--project", d], { encoding: "utf8" });
+  assert.equal(c.status, 0, c.stdout + c.stderr);
+  rmSync(d, { recursive: true, force: true });
+});
