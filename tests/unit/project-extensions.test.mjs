@@ -148,3 +148,18 @@ test("vendor-into copies a self-sufficient library without nested .claude, and t
   assert.equal(c.status, 0, c.stdout + c.stderr);
   rmSync(d, { recursive: true, force: true });
 });
+
+test("excluding or filtering out an agent prunes it from other agents' handoff targets", () => {
+  const d = project();
+  writeFileSync(join(d, ".ai/agent-overlay.yaml"), "exclude_agents:\n  - fullstack-developer\n");
+  assert.equal(sync(d).status, 0);
+  const v = validateCfg(d);
+  assert.equal(v.status, 0, v.stdout + v.stderr);
+  assert.doesNotMatch(readFileSync(join(d, ".codex/agents/qa-engineer.toml"), "utf8"), /fullstack-developer/);
+  // roster profile: qa-engineer must not hand off to roles the profile removed
+  const d2 = project();
+  sync(d2, "--profile", "backend-service");
+  assert.doesNotMatch(readFileSync(join(d2, ".codex/agents/qa-engineer.toml"), "utf8"), /fullstack-developer/);
+  rmSync(d, { recursive: true, force: true });
+  rmSync(d2, { recursive: true, force: true });
+});

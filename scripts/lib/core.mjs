@@ -133,6 +133,16 @@ function applyOverlay(agents, problems) {
   }
 }
 
+// A role that is not part of this project's roster (excluded by the overlay or a profile) must not
+// stay listed as a handoff target elsewhere — the receiving agent could never be spawned.
+export function pruneHandoffs(agents) {
+  const ids = new Set(agents.map((a) => a.data.id));
+  for (const a of agents) {
+    if (Array.isArray(a.data.handoff_targets)) a.data.handoff_targets = a.data.handoff_targets.filter((t) => ids.has(t));
+  }
+  return agents;
+}
+
 export function loadAgents() {
   const schema = loadJson("schemas/agent.schema.json");
   const agents = [];
@@ -151,6 +161,7 @@ export function loadAgents() {
       else agents.push(a);
     }
     applyOverlay(agents, problems);
+    pruneHandoffs(agents);
   }
   return { agents, problems };
 }
@@ -273,5 +284,5 @@ export function applyProfile(agents) {
   for (const a of kept) for (const s of [...(a.data.skills || []), ...(a.data.preload_skills || [])]) slugs.add(s.split('/').pop());
   // methodology skills are always available; domain/stack skills only if a kept agent uses them
   const skillFilter = (id, skill) => skill?.local || id.startsWith('workflow/') || id.startsWith('shared/') || slugs.has(id.split('/').pop());
-  return { agents: kept, skillFilter, name };
+  return { agents: pruneHandoffs(kept), skillFilter, name };
 }
