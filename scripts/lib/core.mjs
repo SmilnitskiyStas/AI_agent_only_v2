@@ -60,35 +60,90 @@ export function loadJson(relPath) {
 
 const CATEGORY_DIR = "agents";
 
+// Project-owned extensions (project mode only). They live OUTSIDE the vendored library so the
+// library can be updated (git subtree pull / re-copy) without losing them:
+//   <project>/.ai/agents/<category>/<id>.md   extra or overriding agents (same format/schema)
+//   <project>/.ai/skills/<path>/SKILL.md      project skills (stack packs, domain skills)
+//   <project>/.ai/agent-overlay.yaml          per-agent additions to library agents
+export const LOCAL_AGENTS_DIR = ".ai/agents";
+export const LOCAL_SKILLS_DIR = ".ai/skills";
+export const OVERLAY_FILE = ".ai/agent-overlay.yaml";
+
+function walkMd(absDir, rel) {
+  if (!existsSync(absDir)) return [];
+  return readdirSync(absDir, { recursive: true })
+    .map((f) => String(f).replace(/\\/g, "/"))
+    .filter((f) => f.endsWith(".md") && basename(f) !== "README.md")
+    .map((f) => `${rel}/${f}`);
+}
+
+function readAgentFile(absPath, relName, schema, problems) {
+  let fm;
+  try {
+    fm = parseFrontmatter(readFileSync(absPath, "utf8"));
+  } catch (e) {
+    problems.push(`${relName}: frontmatter parse error — ${e.message}`);
+    return null;
+  }
+  const { data, body } = fm;
+  for (const e of validate(data, schema)) problems.push(`${relName}: ${e}`);
+  const expectedId = basename(relName, ".md");
+  if (data.id && data.id !== expectedId) problems.push(`${relName}: id "${data.id}" does not match file name "${expectedId}"`);
+  const parts = relName.split("/");
+  const expectedCat = parts[parts.length - 2];
+  if (data.category && data.category !== expectedCat)
+    problems.push(`${relName}: category "${data.category}" does not match directory "${expectedCat}"`);
+  if (!body || body.trim().length < 40) problems.push(`${relName}: body is missing or too short`);
+  return { file: relName, data, body };
+}
+
+// overlay: { agents: { <id>: { skills_add: [], preload_add: [], runtime_hints: {}, <any other schema key> } } }
+function applyOverlay(agents, problems) {
+  const file = pp(OVERLAY_FILE);
+  if (!existsSync(file)) return;
+  let overlay;
+  try {
+    overlay = parseYaml(readFileSync(file, "utf8")) || {};
+  } catch (e) {
+    problems.push(`${OVERLAY_FILE}: parse error — ${e.message}`);
+    return;
+  }
+  const schema = loadJson("schemas/agent.schema.json");
+  for (const [id, patch] of Object.entries(overlay.agents || {})) {
+    const a = agents.find((x) => x.data.id === id);
+    if (!a) { problems.push(`${OVERLAY_FILE}: unknown agent "${id}"`); continue; }
+    const { skills_add = [], preload_add = [], runtime_hints, ...rest } = patch || {};
+    const d = a.data;
+    if (skills_add.length) d.skills = [...new Set([...(d.skills || []), ...skills_add])];
+    if (preload_add.length) {
+      d.preload_skills = [...new Set([...(d.preload_skills || []), ...preload_add])];
+      d.skills = [...new Set([...(d.skills || []), ...preload_add])];
+    }
+    if (runtime_hints) d.runtime_hints = { ...(d.runtime_hints || {}), ...runtime_hints };
+    Object.assign(d, rest);
+    for (const e of validate(d, schema)) problems.push(`${OVERLAY_FILE} (${id}): ${e}`);
+    a.overlay = true;
+  }
+}
+
 export function loadAgents() {
   const schema = loadJson("schemas/agent.schema.json");
-  const files = listFiles(CATEGORY_DIR).filter((f) => basename(f) !== "README.md");
   const agents = [];
   const problems = [];
-  for (const f of files) {
-    let fm;
-    try {
-      fm = parseFrontmatter(readFileSync(p(f), "utf8"));
-    } catch (e) {
-      problems.push(`${f}: frontmatter parse error — ${e.message}`);
-      continue;
+  for (const f of listFiles(CATEGORY_DIR).filter((f) => basename(f) !== "README.md")) {
+    const a = readAgentFile(p(f), f, schema, problems);
+    if (a) agents.push(a);
+  }
+  if (isProjectMode()) {
+    for (const f of walkMd(pp(LOCAL_AGENTS_DIR), LOCAL_AGENTS_DIR)) {
+      const a = readAgentFile(pp(f), f, schema, problems);
+      if (!a) continue;
+      a.local = true;
+      const i = agents.findIndex((x) => x.data.id === a.data.id);
+      if (i >= 0) agents[i] = a; // a project agent with the same id deliberately overrides the library's
+      else agents.push(a);
     }
-    const { data, body } = fm;
-    const schemaErrs = validate(data, schema);
-    for (const e of schemaErrs) problems.push(`${f}: ${e}`);
-
-    const expectedId = basename(f, ".md");
-    if (data.id && data.id !== expectedId)
-      problems.push(`${f}: id "${data.id}" does not match file name "${expectedId}"`);
-
-    const expectedCat = f.split("/")[1];
-    if (data.category && data.category !== expectedCat)
-      problems.push(`${f}: category "${data.category}" does not match directory "${expectedCat}"`);
-
-    if (!body || body.trim().length < 40)
-      problems.push(`${f}: body is missing or too short`);
-
-    agents.push({ file: f, data, body });
+    applyOverlay(agents, problems);
   }
   return { agents, problems };
 }
@@ -113,11 +168,13 @@ export function knownSkillIds() {
   // A skill id is a directory under skills/ that contains SKILL.md, expressed as
   // "<path-below-skills>" e.g. "workflow/create-adr" or "stacks/nextjs-marketing".
   const ids = new Set();
-  const abs = p("skills");
-  if (!existsSync(abs)) return ids;
-  for (const f of readdirSync(abs, { recursive: true })) {
-    const s = String(f).replace(/\\/g, "/");
-    if (s.endsWith("/SKILL.md")) ids.add(s.slice(0, -"/SKILL.md".length));
+  const roots = [p("skills"), ...(isProjectMode() ? [pp(LOCAL_SKILLS_DIR)] : [])];
+  for (const abs of roots) {
+    if (!existsSync(abs)) continue;
+    for (const f of readdirSync(abs, { recursive: true })) {
+      const s = String(f).replace(/\\/g, "/");
+      if (s.endsWith("/SKILL.md")) ids.add(s.slice(0, -"/SKILL.md".length));
+    }
   }
   return ids;
 }
@@ -202,11 +259,12 @@ export function applyProfile(agents) {
   const inc = prof.include === 'all' ? null : new Set(prof.include || []);
   const missing = inc ? [...inc].filter((id) => !agents.some((a) => a.data.id === id)) : [];
   if (missing.length) throw new Error('profile "' + name + '" lists unknown agent(s): ' + missing.join(', '));
-  const kept = inc ? agents.filter((a) => inc.has(a.data.id)) : agents;
+  // project-owned (local) agents are never filtered out by a library roster profile
+  const kept = inc ? agents.filter((a) => inc.has(a.data.id) || a.local) : agents;
   if (!inc) return { agents: kept, skillFilter: null, name };
   const slugs = new Set();
   for (const a of kept) for (const s of [...(a.data.skills || []), ...(a.data.preload_skills || [])]) slugs.add(s.split('/').pop());
   // methodology skills are always available; domain/stack skills only if a kept agent uses them
-  const skillFilter = (id) => id.startsWith('workflow/') || id.startsWith('shared/') || slugs.has(id.split('/').pop());
+  const skillFilter = (id, skill) => skill?.local || id.startsWith('workflow/') || id.startsWith('shared/') || slugs.has(id.split('/').pop());
   return { agents: kept, skillFilter, name };
 }

@@ -75,3 +75,43 @@ Zero dependencies, Node ≥ 18.
   names.
 - No project data format changed. Task logs, handoffs, known-issues keep their shape
   (now also covered by `schemas/`).
+
+## Updating a project that already vendors the library
+
+Keep the vendored copy pristine and put everything project-specific outside it, so an update
+never overwrites your work.
+
+```
+<project>/
+  .agent-system/             vendored library — NEVER edit by hand
+  .ai/agents/<category>/<id>.md    project agents (same format as agents/); same id as a library agent = override
+  .ai/skills/<path>/SKILL.md       project skills (stack packs, domain skills)
+  .ai/agent-overlay.yaml           per-agent additions to library agents
+  .ai/agent-profile                roster profile name (written by --profile)
+```
+
+`.ai/agent-overlay.yaml`:
+
+```yaml
+agents:
+  frontend-developer:
+    skills_add: [stacks/my-stack/create-react-component]   # discoverable on demand
+    preload_add: []                                         # injected in full — keep 0-2
+    runtime_hints: { max_turns: 120 }
+    # any other agent.schema.json key may be overridden, e.g. default_model_tier
+```
+
+An overlay naming an unknown agent, or producing a schema-invalid agent, fails the sync.
+Project agents and skills are never removed by a roster `--profile`.
+
+Update flow (git subtree gives a real `pull`; a plain copy works too):
+
+```bash
+git subtree add  --prefix=.agent-system https://github.com/SmilnitskiyStas/AI_agent_only_v2.git main --squash   # first time
+git subtree pull --prefix=.agent-system https://github.com/SmilnitskiyStas/AI_agent_only_v2.git main --squash   # later
+node .agent-system/scripts/sync-agents.mjs --project . --profile backend-service
+node .agent-system/scripts/validate-config.mjs --project .
+```
+
+Do not `git pull` the library repo into a project: the histories are unrelated and the
+library's directories would be merged into the project root.
