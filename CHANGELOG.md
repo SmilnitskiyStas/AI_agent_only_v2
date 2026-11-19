@@ -8,6 +8,18 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Update flow: `session-context` shows `update <version> available → /update-agents` when a newer
+  `v<semver>` tag exists (24 h cache in `.ai/state/update-check.json`, refreshed by a detached background
+  process — session start is never delayed; off: `update_check: off`).
+- `/update-agents` (user-only) previews the new release and its changelog; `/update-agents --apply` runs
+  vendor → sync → validate and prints new hooks to enable. It touches only generated paths, refuses to
+  overwrite local edits there and commits nothing. Script: `.agent-system/scripts/update-agent-system.mjs`.
+- `scripts/release.mjs <patch|minor|major>`: promotes `## Unreleased`, bumps `VERSION`, runs all checks,
+  commits, tags and pushes.
+- Plugin builds exclude `update-agents`.
+
 ## 2.1.0
 
 - Versioning: `VERSION`, this changelog, `node scripts/version.mjs [--latest]`, and a stamp

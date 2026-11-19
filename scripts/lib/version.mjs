@@ -40,7 +40,7 @@ export function compareSemver(a, b) {
 }
 
 // Highest v<semver> tag on the remote, or null (offline / no tags).
-export function latestRemoteVersion(url = REPO_URL) {
+export function latestRemoteVersion(url = process.env.AGENT_SYSTEM_UPDATE_URL || REPO_URL) {
   try {
     const out = execFileSync("git", ["ls-remote", "--tags", "--refs", url], { stdio: ["ignore", "pipe", "ignore"], timeout: 15000 }).toString();
     const versions = [...out.matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)\s*$/gm)].map((m) => m[1]);

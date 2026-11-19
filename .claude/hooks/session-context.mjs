@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readHookInput, allow, loadHooksConfig } from "./lib/hook-io.mjs";
 import { readActiveContext } from "./lib/memory-bank.mjs";
+import { updateDisabled, updateRepo, cachedUpdate, cacheIsStale, refreshInBackground } from "./lib/update-check.mjs";
 
 const MAX_CHARS = 2000;
 
@@ -36,8 +37,22 @@ try {
   const active = readActiveContext(cwd, MAX_CHARS);
   if (!v && !active) allow();
 
+  // update notice: read the cache only; a stale cache triggers a detached background refresh.
+  // Plugins update through their marketplace, so no check there.
+  let newer = null;
+  if (v && !v.plugin && !updateDisabled(cfg)) {
+    const repo = updateRepo(cfg);
+    newer = cachedUpdate(cwd, v.version, repo);
+    if (cacheIsStale(cwd, repo)) refreshInBackground(cwd, repo);
+  }
+
   const out = {};
-  if (v) out.systemMessage = `agent-system v${v.version}${v.plugin ? " (plugin)" : ""}${active ? " · memory bank: active context loaded" : ""}`;
+  if (v) {
+    out.systemMessage =
+      `agent-system v${v.version}${v.plugin ? " (plugin)" : ""}` +
+      (newer ? ` · update ${newer} available → /update-agents` : "") +
+      (active ? " · memory bank: active context loaded" : "");
+  }
   if (active) {
     out.hookSpecificOutput = {
       hookEventName: "SessionStart",

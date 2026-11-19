@@ -38,7 +38,9 @@ const w = (rel, content) => { const f = join(out, rel); mkdirSync(dirname(f), { 
 for (const a of agents) w(`agents/${a.data.id}.md`, claude.generate(a, { modelMap, refPrefix: PREFIX, noPreload: true }));
 
 // skills (flat slug dirs, same as the project adapter)
-const skills = listSharedSkills().filter((s) => !skillFilter || skillFilter(s.id, s));
+// update-agents updates a vendored .agent-system/ — meaningless in a plugin (marketplace updates it).
+const NOT_IN_PLUGIN = new Set(["update-agents"]);
+const skills = listSharedSkills().filter((s) => (!skillFilter || skillFilter(s.id, s)) && !NOT_IN_PLUGIN.has(s.slug));
 // Skills that run bundled scripts reference them under .claude/hooks/lib/ (project layout);
 // in a plugin the same files live under hooks/scripts/lib/.
 const pluginPaths = (text) => text.split(".claude/hooks/lib/").join(`${PREFIX}/hooks/scripts/lib/`);

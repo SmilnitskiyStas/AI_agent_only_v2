@@ -215,6 +215,16 @@ compact. Політика: `workflow/memory-bank.md`. Вимкнути: `session
 згенеровано `.claude/` / `.codex/` (`agent-system.json`). На початку сесії hook `session-context` показує
 `agent-system v<версія>`, `/agent-stats` — теж. `vendor-into` пише версію й коміт у `.agent-system/.vendor.json`.
 
+### Оновлення проєкту і випуск релізів
+
+- Hook `session-context` бачить новий реліз (тег `v<semver>`) і пише в банері `update 2.2.1 available → /update-agents`.
+  Перевірка не частіше ніж раз на добу, у фоні, без затримки старту; офлайн мовчить; вимкнути — `update_check: off`.
+- `/update-agents` — прев'ю (версії + changelog), `/update-agents --apply` — vendor → sync → validate. Чіпає лише
+  згенеровані шляхи, не перезаписує ручні правки в них, **нічого не комітить**; нові hooks лише підказує, як увімкнути.
+  Те саме без команди: `node .agent-system/scripts/update-agent-system.mjs [--apply] [--to <версія>]`.
+- Реліз бібліотеки: нотатки в `## Unreleased` у `CHANGELOG.md`, потім `node scripts/release.mjs <patch|minor|major>`
+  (перевіряє чисте дерево і `main`, піднімає `VERSION`, ганяє всі перевірки, коміт + тег + push; `--dry-run`, `--no-push`).
+
 ---
 
 ## Метрики
