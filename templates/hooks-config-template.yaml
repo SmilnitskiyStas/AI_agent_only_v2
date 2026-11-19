@@ -13,3 +13,6 @@ approved_packages: []
 
 # task-log-sync — where task logs are expected to land after an edit.
 task_log_dir: .ai/logs/tasks
+
+# session-context — "off" disables the version banner and the memory-bank active-context injection.
+session_context: on

@@ -63,6 +63,13 @@ const pad = (s, n, r = false) => (r ? String(s).padStart(n) : String(s).padEnd(n
 const total = (a) => a.input + a.cache_read + a.cache_write + a.output;
 const list = [...by.values()].sort((x, y) => total(y) - total(x));
 
+function versionLine() {
+  try {
+    const v = JSON.parse(readFileSync(resolve(".claude/agent-system.json"), "utf8")).agent_system;
+    if (v) console.log("agent-system v" + v);
+  } catch { /* no stamp: library predates versioning */ }
+}
+
 if (argv.includes("--json")) {
   console.log(JSON.stringify(list.map((a) => ({ ...a, models: [...a.models], total_tokens: total(a) })), null, 2));
   process.exit(0);
@@ -84,6 +91,7 @@ function sessionSection() {
   if (models > 1) console.log(models + " models used in this session: each switch re-caches the whole conversation — avoid switching mid-session.");
 }
 
+versionLine();
 if (!list.length) { console.log("No runs in range."); sessionSection(); process.exit(0); }
 
 console.log(pad("Agent", 24), pad("Runs", 5, true), pad("Calls", 6, true), pad("Output", 8, true), pad("Total", 8, true), pad("Avg/run", 8, true), pad("Cache%", 7, true), pad("Tools", 6, true), pad("Avg s", 6, true), " Model");

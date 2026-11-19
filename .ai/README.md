@@ -17,6 +17,10 @@ while agents work, and does **not** commit most of it back to the agent library.
     requirements/     REQUIREMENTS
     security/         SECURITY_FINDINGS
   memory/             long-term project memory (spec §33)
+    activeContext.md              working memory: current focus + next action (workflow/memory-bank.md)
+    inbox.md                      raw notes, triaged later
+    progress.md                   milestones, one line each
+    archive/                      closed phases
     known-issues.md               (skeleton: templates/known-issues-doc-template.md)
     architecture-decisions/       accepted ADRs (templates/adr-template.md)
     implementation-patterns.md

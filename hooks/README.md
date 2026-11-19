@@ -20,6 +20,7 @@ itself (it is project runtime state) — merge the fragment in explicitly with
 | `compact-snapshot` | `PreCompact` | lifecycle | both |
 | `compact-restore` | `SessionStart` (`compact`) | lifecycle | both |
 | `agent-run-log` | `SubagentStop` | lifecycle | both |
+| `session-context` | `SessionStart` (`startup\|resume\|clear`) | lifecycle | both |
 
 ## Runtime config
 

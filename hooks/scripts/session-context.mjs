@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// SessionStart hook (matcher: startup|resume|clear). See ../session-context.md.
+// 1) tells the USER which agent-system version is active (systemMessage — costs no tokens);
+// 2) gives the MODEL the active context from .ai/memory/activeContext.md (capped).
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readHookInput, allow, loadHooksConfig } from "./lib/hook-io.mjs";
+import { readActiveContext } from "./lib/memory-bank.mjs";
+
+const MAX_CHARS = 2000;
+
+function readVersion(cwd) {
+  const candidates = [];
+  if (process.env.CLAUDE_PLUGIN_ROOT) candidates.push(join(process.env.CLAUDE_PLUGIN_ROOT, ".claude-plugin", "plugin.json"));
+  candidates.push(join(cwd, ".claude", "agent-system.json"));
+  for (const f of candidates) {
+    try {
+      if (!existsSync(f)) continue;
+      const j = JSON.parse(readFileSync(f, "utf8"));
+      const v = j.agent_system || j.version;
+      if (v) return { version: v, plugin: f.endsWith("plugin.json") };
+    } catch {
+      // try the next candidate
+    }
+  }
+  return null;
+}
+
+const input = readHookInput();
+try {
+  const cwd = input.cwd || process.cwd();
+  const cfg = loadHooksConfig(cwd);
+  if (String(cfg.session_context || "on").toLowerCase() === "off") allow();
+
+  const v = readVersion(cwd);
+  const active = readActiveContext(cwd, MAX_CHARS);
+  if (!v && !active) allow();
+
+  const out = {};
+  if (v) out.systemMessage = `agent-system v${v.version}${v.plugin ? " (plugin)" : ""}${active ? " · memory bank: active context loaded" : ""}`;
+  if (active) {
+    out.hookSpecificOutput = {
+      hookEventName: "SessionStart",
+      additionalContext: `Project memory bank — active context (.ai/memory/activeContext.md). Treat it as the current state of the work; verify against the code before relying on details:\n\n${active}`,
+    };
+  }
+  process.stdout.write(JSON.stringify(out));
+} catch {
+  // never block a session start
+}
+allow();

@@ -1,0 +1,28 @@
+# Changelog
+
+Versioning: semver. `VERSION` is the single source; every release gets a `## <version>` heading
+here (checked by `doctor`) and a git tag `v<version>`.
+
+- **major** — breaking change to the shared agent/skill/hook format or to project extension files
+  (`.ai/agents`, `.ai/skills`, `.ai/agent-overlay.yaml`).
+- **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
+- **patch** — fixes that do not change what a consuming project must do.
+
+## 2.1.0
+
+- Versioning: `VERSION`, this changelog, `node scripts/version.mjs [--latest]`, and a stamp
+  (`.claude/agent-system.json`, `.codex/agent-system.json`) in generated output so a project can tell
+  which library version produced it. `vendor-into` records version + commit in
+  `.agent-system/.vendor.json`. `doctor` checks version and changelog.
+- Memory bank as an extension of `.ai/memory/`: `activeContext.md`, `inbox.md`, `progress.md`;
+  skill `memory-bank` (init / status / log / reflect / archive); `workflow/memory-bank.md`.
+- Hook `session-context` (SessionStart `startup|resume|clear`): shows `agent-system <version>` to the
+  user and injects the active context (capped) into the session. `compact-restore` also re-injects it.
+- `context-manager` and `handoff-session` read/write the active context.
+- Plugin builds use the library version instead of `0.0.0-test.*`.
+
+## 2.0.0
+
+- Vendor-neutral shared library (agents, skills, workflow, schemas) with Claude and Codex adapters,
+  model tiers (incl. `frontier`), control agents, hooks, profiles, project extensions, vendoring,
+  worktree integration, run analytics (`/agent-stats`).

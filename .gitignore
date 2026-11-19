@@ -11,5 +11,8 @@ dist/
 # personal Claude Code settings
 .claude/settings.local.json
 
+# sample/reference kit for the memory-bank design (not part of the library)
+memory_bank/
+
 # agent usage analytics (local, may be large)
 .ai/logs/agent-runs.jsonl

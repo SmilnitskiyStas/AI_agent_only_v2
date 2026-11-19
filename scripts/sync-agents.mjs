@@ -19,6 +19,7 @@ import * as claude from "../adapters/claude/generate.mjs";
 import { syncSkills } from "../adapters/claude/generate-skills.mjs";
 import { syncHooks } from "../adapters/claude/generate-hooks.mjs";
 import { syncCodex } from "../adapters/codex/generate.mjs";
+import { syncStamp } from "./lib/version.mjs";
 
 const args = process.argv.slice(2);
 const check = args.includes("--check");
@@ -111,6 +112,9 @@ for (const name of TARGETS) {
     totalErrors += r.problems.length;
     continue;
   }
+  const st = syncStamp({ check, dirName: name === "claude" ? ".claude" : ".codex", runtime: name });
+  r.drift += st.drift;
+  r.changes = [...(r.changes || []), ...st.changes];
   totalDrift += r.drift;
 
   if (r.drift === 0) {

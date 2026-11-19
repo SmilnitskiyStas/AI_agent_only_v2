@@ -200,6 +200,21 @@ gate, незалежно від того, наскільки чистий diff (
 (spec §33). `.ai/memory/known-issues.md` читається **retrieval-ом** за областю, не
 цілком.
 
+### Memory bank (робоча пам'ять)
+
+Розширення `.ai/memory/`, не окрема система: `activeContext.md` (поточний фокус + наступна дія,
+перезаписується, ≤ 40 рядків), `inbox.md` (сирі нотатки), `progress.md` (віхи). Skill `memory-bank`
+(`init / status / log / reflect / archive`, також природною мовою); hook `session-context` на старті
+сесії підкладає заповнений `activeContext.md` (≤ 2000 символів) і `compact-restore` робить те саме після
+compact. Політика: `workflow/memory-bank.md`. Вимкнути: `session_context: off` у `.ai/hooks.config.yaml`.
+
+## Версії
+
+`VERSION` + `CHANGELOG.md` (semver, git-тег `v<версія>`). Скрипт `node scripts/version.mjs [--latest]`
+(у проєкті: `node .agent-system/scripts/version.mjs --project .`) показує версію бібліотеки та версію, з якої
+згенеровано `.claude/` / `.codex/` (`agent-system.json`). На початку сесії hook `session-context` показує
+`agent-system v<версія>`, `/agent-stats` — теж. `vendor-into` пише версію й коміт у `.agent-system/.vendor.json`.
+
 ---
 
 ## Метрики

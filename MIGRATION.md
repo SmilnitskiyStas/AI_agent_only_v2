@@ -119,5 +119,9 @@ library's own `.claude/`, which Claude Code can discover as duplicate skills and
 `git pull` the library repo into a project: the histories are unrelated and its directories would be
 merged into the project root.
 
+Check what is installed: `node .agent-system/scripts/version.mjs --project . [--latest]` — vendored
+version, version of the generated `.claude/` / `.codex/` output, and (with `--latest`) the newest
+release tag. After updating, re-run `sync-agents` so the stamp matches; `--check` reports a mismatch.
+
 Overlay extras: `exclude_agents: [id, ...]` drops library roles the project does not use (an unknown
 id fails the sync).
