@@ -19,6 +19,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - `scripts/release.mjs <patch|minor|major>`: promotes `## Unreleased`, bumps `VERSION`, runs all checks,
   commits, tags and pushes.
 - Plugin builds exclude `update-agents`.
+- `/agent-stats`: new columns Think% (thinking share of output) and Out/call, to measure output/effort changes.
 
 ## 2.1.0
 
