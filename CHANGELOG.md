@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.2.0
 
 - Update flow: `session-context` shows `update <version> available → /update-agents` when a newer
   `v<semver>` tag exists (24 h cache in `.ai/state/update-check.json`, refreshed by a detached background
