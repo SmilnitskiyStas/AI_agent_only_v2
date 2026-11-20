@@ -13,7 +13,7 @@ const MAX_CHARS = 2000;
 function readVersion(cwd) {
   const candidates = [];
   if (process.env.CLAUDE_PLUGIN_ROOT) candidates.push(join(process.env.CLAUDE_PLUGIN_ROOT, ".claude-plugin", "plugin.json"));
-  candidates.push(join(cwd, ".claude", "agent-system.json"));
+  candidates.push(join(cwd, ".claude", "agent-system.json"), join(cwd, ".codex", "agent-system.json"));
   for (const f of candidates) {
     try {
       if (!existsSync(f)) continue;

@@ -11,7 +11,8 @@ config_keys:
   - session_context
   - update_check
   - update_repo
-codex_status: unverified
+codex_status: supported
+codex_matcher: startup|resume
 ---
 
 # session-context

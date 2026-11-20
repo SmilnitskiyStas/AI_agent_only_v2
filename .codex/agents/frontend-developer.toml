@@ -2,7 +2,7 @@
 
 name = "frontend-developer"
 description = "Implements the user-facing web layer — pages, sections, components, forms, i18n, theming, client interactivity."
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """

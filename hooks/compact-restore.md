@@ -7,7 +7,7 @@ event: SessionStart
 matcher: compact
 script: hooks/scripts/compact-restore.mjs
 applies_to: both
-codex_status: unverified
+codex_status: unsupported
 ---
 
 # compact-restore

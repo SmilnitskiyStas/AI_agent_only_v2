@@ -2,7 +2,7 @@
 
 name = "database-engineer"
 description = "Owns the database — schema, migrations, indexes, query performance. Use with backend-developer instead of fullstack-developer when the data model is large or complex enough (many entities, intricate relationships, performance-sensitive queries) to justify its own responsibility."
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """

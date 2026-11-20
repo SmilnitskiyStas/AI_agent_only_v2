@@ -19,6 +19,7 @@ import * as claude from "../adapters/claude/generate.mjs";
 import { syncSkills } from "../adapters/claude/generate-skills.mjs";
 import { syncHooks } from "../adapters/claude/generate-hooks.mjs";
 import { syncCodex } from "../adapters/codex/generate.mjs";
+import { syncCodexExtras } from "../adapters/codex/generate-extras.mjs";
 import { syncStamp } from "./lib/version.mjs";
 
 const args = process.argv.slice(2);
@@ -105,7 +106,17 @@ for (const name of TARGETS) {
     continue;
   }
 
-  const r = name === "claude" ? syncClaude({ agents, modelMap, skillFilter }) : syncCodex({ check, agents, modelMap });
+  let r;
+  if (name === "claude") r = syncClaude({ agents, modelMap, skillFilter });
+  else {
+    r = syncCodex({ check, agents, modelMap });
+    const ex = syncCodexExtras({ check, skillFilter });
+    r.drift += ex.drift;
+    r.changes = [...r.changes, ...ex.changes];
+    r.skills = ex.skills;
+    r.hooks = ex.hooks;
+    r.problems = ex.problems;
+  }
   if (r.problems?.length) {
     console.error(`✗ ${name}: hook definitions have ${r.problems.length} problem(s):`);
     for (const pr of r.problems) console.error(`  - ${pr}`);

@@ -2,7 +2,7 @@
 
 name = "fullstack-developer"
 description = "Implements a light backend colocated with the frontend — server actions / route handlers, data model, persistence, email, content layer. Use instead of backend-developer + database-engineer when the backend is a light layer colocated with the frontend (server actions / route handlers, a modest data model), not a standalone service."
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """

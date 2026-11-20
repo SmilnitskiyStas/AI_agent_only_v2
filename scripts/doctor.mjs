@@ -23,7 +23,11 @@ function cliVersion(cmd) {
 console.log("Runtimes");
 for (const [cmd, label] of [["claude", "Claude Code"], ["codex", "Codex CLI"]]) {
   const v = cliVersion(cmd);
-  if (v) ok(`${label}: ${v}`);
+  if (v && cmd === "codex" && /(\d+)\.(\d+)\.(\d+)/.test(v)) {
+    const [a, b, c] = v.match(/(\d+)\.(\d+)\.(\d+)/).slice(1).map(Number);
+    if (a === 0 && (b < 171)) warn(`${label}: ${v} — older than 0.171.0; the mapped models are rejected (model_not_found). Run \`codex update\`.`);
+    else ok(`${label}: ${v}`);
+  } else if (v) ok(`${label}: ${v}`);
   else warn(`${label}: not found on PATH — its adapter cannot be verified`);
 }
 

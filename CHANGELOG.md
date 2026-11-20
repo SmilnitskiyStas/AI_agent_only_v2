@@ -19,6 +19,11 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - `scripts/release.mjs <patch|minor|major>`: promotes `## Unreleased`, bumps `VERSION`, runs all checks,
   commits, tags and pushes.
 - Plugin builds exclude `update-agents`.
+- Codex adapter, verified live on codex-cli 0.171.0: model map moved to `gpt-6.2-sol` / `gpt-6.2-astra` /
+  `gpt-6-luna` (0.154.0 rejects them — `doctor` warns on old CLIs); hooks → `.codex/hooks/**` +
+  inert `.codex/hooks.available.json` (opt in: `apply-hook-settings.mjs --codex --apply --only <ids>`);
+  skills → `.agents/skills/`; hook `block()` emits a JSON deny for Codex (exit 2 is ignored there);
+  `codex_status` per hook and `codex_matcher` in the hook schema.
 - `/agent-stats`: new columns Think% (thinking share of output) and Out/call, to measure output/effort changes.
 
 ## 2.1.0
