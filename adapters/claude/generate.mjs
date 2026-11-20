@@ -3,7 +3,7 @@
 //   name, description, tools, disallowedTools, model, skills, effort, maxTurns, omitClaudeMd,
 // autoCompactWindow, isolation, experimental.cacheTtl (re-verified against the docs 2026-10-31;
 // unknown keys are silently dropped by Claude Code, so newer fields are safe on older builds).
-import { resolveModel, isProjectMode } from "../../scripts/lib/core.mjs";
+import { resolveModel, isProjectMode, rulesBlock } from "../../scripts/lib/core.mjs";
 import { dumpYaml } from "../../scripts/lib/yaml.mjs";
 import { rewriteRefs } from "../../scripts/lib/refs.mjs";
 
@@ -66,6 +66,7 @@ export function generate(agent, { modelMap, refPrefix = null, noPreload = false 
     `(allowed: ${data.allowed_model_tiers.join(", ")}). ` +
     `Escalation and downgrade rules: workflow/model-routing.md.\n`;
 
-  const out = `---\n${dumpYaml(fm)}\n---\n\n${header}${tierNote}\n${body.trim()}\n`;
+  const rules = rulesBlock(data);
+  const out = `---\n${dumpYaml(fm)}\n---\n\n${header}${tierNote}\n${body.trim()}${rules ? `\n\n${rules}` : ""}\n`;
   return rewriteRefs(out, { projectMode: isProjectMode(), prefix: refPrefix });
 }

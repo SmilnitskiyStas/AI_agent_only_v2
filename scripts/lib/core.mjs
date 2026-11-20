@@ -43,6 +43,15 @@ export function copySupportDirs({ check }) {
   return { drift, changes };
 }
 
+// Rules (workflow/rules/<id>.md) injected into the generated body of agents that list them in
+// include_rules. HTML comments are stripped so notes for maintainers never reach the model.
+export function ruleText(id) {
+  const f = p("workflow", "rules", `${id}.md`);
+  if (!existsSync(f)) throw new Error(`unknown rule "${id}" (workflow/rules/${id}.md does not exist)`);
+  return readFileSync(f, "utf8").split(String.fromCharCode(13)).join("").replace(/<!--[\s\S]*?-->/g, "").trim();
+}
+export const rulesBlock = (data) => (data.include_rules || []).map(ruleText).join(String.fromCharCode(10, 10));
+
 export function listFiles(dir, ext = ".md") {
   const abs = p(dir);
   if (!existsSync(abs)) return [];

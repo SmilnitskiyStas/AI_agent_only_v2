@@ -3,7 +3,7 @@
 // developer_instructions, model, model_reasoning_effort, sandbox_mode, mcp_servers.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { p, pp, isProjectMode, resolveModel } from "../../scripts/lib/core.mjs";
+import { p, pp, isProjectMode, resolveModel, rulesBlock } from "../../scripts/lib/core.mjs";
 import { dumpToml } from "../../scripts/lib/toml.mjs";
 import { rewriteRefs } from "../../scripts/lib/refs.mjs";
 import { listSharedSkills } from "../claude/generate-skills.mjs";
@@ -23,6 +23,10 @@ function sandboxMode(agent, modelMap) {
 function developerInstructions(agent, skillsById) {
   const { data, body } = agent;
   let instr = body.trim();
+  const rules = rulesBlock(data);
+  if (rules) instr += `
+
+${rules}`;
 
   // guardrails block (Codex has no separate must_not field)
   if (data.must_not?.length) {

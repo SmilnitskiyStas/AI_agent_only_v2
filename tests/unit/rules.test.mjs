@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { ruleText, loadAgents } from "../../scripts/lib/core.mjs";
+
+const ROOT = resolve(import.meta.dirname, "..", "..");
+const IMPLEMENTERS = ["backend-developer", "frontend-developer", "database-engineer", "mobile-developer", "fullstack-developer"];
+const node = (args) => spawnSync(process.execPath, args, { encoding: "utf8" });
+
+test("minimal-change is injected into the implementers only, in both runtimes", () => {
+  const rule = ruleText("minimal-change");
+  assert.match(rule, /^## Rule: minimal change/);
+  const { agents } = loadAgents();
+  const withRule = agents.filter((a) => (a.data.include_rules || []).includes("minimal-change")).map((a) => a.data.id).sort();
+  assert.deepEqual(withRule, [...IMPLEMENTERS].sort());
+  for (const id of IMPLEMENTERS) {
+    assert.ok(readFileSync(join(ROOT, `.claude/agents/${id}.md`), "utf8").includes("## Rule: minimal change"), `claude ${id}`);
+    assert.ok(readFileSync(join(ROOT, `.codex/agents/${id}.toml`), "utf8").includes("Rule: minimal change"), `codex ${id}`);
+  }
+  for (const id of ["qa-engineer", "security-reviewer", "project-architect", "documentation-writer"]) {
+    assert.ok(!readFileSync(join(ROOT, `.claude/agents/${id}.md`), "utf8").includes("minimal change"), `${id} must not get the rule`);
+  }
+});
+
+test("the rule keeps its safety exclusions and stays short (it is paid for on every spawn)", () => {
+  const rule = ruleText("minimal-change");
+  for (const must of ["validation", "security", "accessibility", "required tests", "human gates", "contract/ADR"]) assert.ok(rule.includes(must), must);
+  assert.ok(rule.length < 2600, `rule is ${rule.length} chars — keep it compact`);
+  assert.doesNotMatch(rule, /<!--/);
+});
+
+test("an unknown rule fails validation loudly; a project overlay can turn the rule off", () => {
+  assert.throws(() => ruleText("no-such-rule"), /unknown rule/);
+  const d = mkdtempSync(join(tmpdir(), "rules-"));
+  assert.equal(node([join(ROOT, "scripts/vendor-into.mjs"), d]).status, 0);
+  const sync = (...a) => node([join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d, ...a]);
+  assert.equal(sync().status, 0);
+  assert.ok(readFileSync(join(d, ".claude/agents/backend-developer.md"), "utf8").includes("Rule: minimal change"));
+  mkdirSync(join(d, ".ai"), { recursive: true });
+  writeFileSync(join(d, ".ai/agent-overlay.yaml"), "agents:\n  backend-developer:\n    include_rules: []\n");
+  assert.equal(sync().status, 0);
+  assert.ok(!readFileSync(join(d, ".claude/agents/backend-developer.md"), "utf8").includes("minimal change"));
+  assert.ok(readFileSync(join(d, ".claude/agents/frontend-developer.md"), "utf8").includes("Rule: minimal change"), "other agents keep it");
+  writeFileSync(join(d, ".ai/agent-overlay.yaml"), "agents:\n  backend-developer:\n    include_rules: [typo-rule]\n");
+  const bad = node([join(d, ".agent-system/scripts/validate-config.mjs"), "--project", d]);
+  assert.notEqual(bad.status, 0);
+  rmSync(d, { recursive: true, force: true });
+});

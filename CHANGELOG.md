@@ -8,6 +8,14 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Rules: `workflow/rules/<id>.md` text can be injected into an agent via `include_rules` in its
+  frontmatter (Claude `.md` body and Codex `developer_instructions`); overlay `include_rules: []`
+  turns it off per project; `validate-config` fails on unknown rule ids.
+- Rule `minimal-change` (reuse-first, least new code, with explicit "never cut" safety list) enabled
+  for backend/frontend/database/mobile/fullstack developers. Measure with `/agent-stats --since`.
+
 ## 2.3.0
 
 - Codex adapter, verified live on codex-cli 0.171.0: model map moved to `gpt-6.2-sol` / `gpt-6.2-astra` /
