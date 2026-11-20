@@ -138,6 +138,11 @@
       "additionalProperties": false,
       "description": "Optional token/safety hints. Adapters map the ones their runtime supports and ignore the rest.",
       "properties": {
+        "effort": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "xhigh", "max"],
+          "description": "Override the tier's default reasoning effort for this agent only (Claude: effort, Codex: model_reasoning_effort)."
+        },
         "max_turns": {
           "type": "integer",
           "minimum": 1,

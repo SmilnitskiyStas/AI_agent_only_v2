@@ -79,7 +79,7 @@ export function generate(agent, { modelMap }) {
     name: data.id,
     description: description.replace(/\s+/g, " ").trim(),
     model,
-    model_reasoning_effort: effort || "medium",
+    model_reasoning_effort: data.runtime_hints?.effort || effort || "medium",
     sandbox_mode: sandboxMode(agent, modelMap),
     developer_instructions: developerInstructions(agent, skillsById),
   };

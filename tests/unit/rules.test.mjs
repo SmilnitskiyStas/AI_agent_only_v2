@@ -49,3 +49,10 @@ test("an unknown rule fails validation loudly; a project overlay can turn the ru
   assert.notEqual(bad.status, 0);
   rmSync(d, { recursive: true, force: true });
 });
+
+test("runtime_hints.effort overrides the tier effort in both runtimes; other agents keep the tier default", () => {
+  const rd = (f) => readFileSync(join(ROOT, f), "utf8");
+  assert.match(rd(".claude/agents/project-architect.md"), /^effort: medium$/m);
+  assert.match(rd(".codex/agents/project-architect.toml"), /model_reasoning_effort = "medium"/);
+  assert.match(rd(".claude/agents/security-reviewer.md"), /^effort: high$/m);
+});

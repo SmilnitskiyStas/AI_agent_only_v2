@@ -41,7 +41,9 @@ export function generate(agent, { modelMap, refPrefix = null, noPreload = false 
   const { model, effort } = resolveModel(data.default_model_tier, modelMap);
 
   const fm = { name: data.id, description: description(data), model };
-  if (effort) fm.effort = effort;
+  const h = data.runtime_hints || {};
+  const eff = h.effort || effort; // per-agent override beats the tier default
+  if (eff) fm.effort = eff;
   const tools = toolList(data.tools, (data.skills || []).length > 0);
   if (tools) fm.tools = tools.join(", ");
   if (data.read_only) fm.disallowedTools = "Write, Edit";
@@ -50,7 +52,6 @@ export function generate(agent, { modelMap, refPrefix = null, noPreload = false 
   // fall back to preloading everything (legacy behaviour).
   const preload = noPreload ? [] : (data.preload_skills ?? data.skills ?? []);
   if (preload.length) fm.skills = preload.map((s) => s.split("/").pop());
-  const h = data.runtime_hints || {};
   if (h.max_turns) fm.maxTurns = h.max_turns;
   if (h.omit_project_instructions) fm.omitClaudeMd = true;
   if (h.auto_compact_window) fm.autoCompactWindow = h.auto_compact_window;

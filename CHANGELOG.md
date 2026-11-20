@@ -8,6 +8,12 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- `runtime_hints.effort` overrides the tier's reasoning effort per agent (Claude `effort`, Codex
+  `model_reasoning_effort`). `project-architect` runs at `medium` instead of `high` to cut thinking
+  output; raise it per task for hard architecture work. `security-reviewer` stays `high`.
+
 ## 2.4.0
 
 - Rules: `workflow/rules/<id>.md` text can be injected into an agent via `include_rules` in its
