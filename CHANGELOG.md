@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.3.0
 
 - Codex adapter, verified live on codex-cli 0.171.0: model map moved to `gpt-6.2-sol` / `gpt-6.2-astra` /
   `gpt-6-luna` (0.154.0 rejects them — `doctor` warns on old CLIs); hooks → `.codex/hooks/**` +
