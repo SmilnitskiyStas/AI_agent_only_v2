@@ -16,3 +16,6 @@ memory_bank/
 
 # agent usage analytics (local, may be large)
 .ai/logs/agent-runs.jsonl
+
+# Codex delegation run logs (scripts/dispatch-codex.mjs)
+.ai/logs/delegations/
