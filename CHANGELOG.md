@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.6.0
 
 - Codex `frontier` tier now maps to `gpt-6.2-astra` **medium** (was xhigh, which exhausted plan limits fast).
 - Rule `model-budget`: cost ladder luna low → sol medium → sol high → astra medium → astra high; xhigh/max/ultra only on explicit user request. Synced into a project's `AGENTS.md` between `<!-- model-budget:start/end -->` markers (opt-in, like the roster block).
