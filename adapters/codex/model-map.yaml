@@ -19,11 +19,13 @@ tiers:
   reasoning: gpt-6.2-sol
   frontier: gpt-6.2-astra
 
+# frontier starts at medium: xhigh drains plan limits within minutes. Climb sol medium -> sol high ->
+# astra medium -> astra high one step at a time (workflow/rules/model-budget.md); xhigh+ only on request.
 effort:
   cheap: low
   standard: medium
   reasoning: high
-  frontier: xhigh
+  frontier: medium
 
 # Codex per-agent sandbox. Adapter picks: read_only agents -> read-only; agents with
 # edit/shell capability -> workspace-write; others -> read-only. Never danger-full-access

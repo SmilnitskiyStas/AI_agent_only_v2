@@ -3,7 +3,7 @@
 // developer_instructions, model, model_reasoning_effort, sandbox_mode, mcp_servers.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { p, pp, isProjectMode, resolveModel, rulesBlock } from "../../scripts/lib/core.mjs";
+import { p, pp, isProjectMode, resolveModel, rulesBlock, ruleText } from "../../scripts/lib/core.mjs";
 import { dumpToml } from "../../scripts/lib/toml.mjs";
 import { rewriteRefs } from "../../scripts/lib/refs.mjs";
 import { listSharedSkills } from "../claude/generate-skills.mjs";
@@ -145,6 +145,23 @@ export function syncCodex({ check, agents, modelMap }) {
       if (next !== cur) {
         drift++;
         changes.push("update AGENTS.md roster block");
+        if (!check) writeFileSync(agentsMd, next);
+      }
+    }
+  }
+
+  // AGENTS.md model-budget block (rule text from workflow/rules/model-budget.md) — same opt-in markers
+  if (existsSync(agentsMd)) {
+    const cur = readFileSync(agentsMd, "utf8");
+    const mk = "<!-- model-budget:start -->", ek = "<!-- model-budget:end -->";
+    if (cur.includes(mk) && cur.includes(ek)) {
+      const from = cur.indexOf(mk), to = cur.indexOf(ek, from);
+      const next = to < 0 ? cur : `${cur.slice(0, from)}${mk}
+${ruleText("model-budget")}
+${cur.slice(to)}`;
+      if (next !== cur) {
+        drift++;
+        changes.push("update AGENTS.md model-budget block");
         if (!check) writeFileSync(agentsMd, next);
       }
     }

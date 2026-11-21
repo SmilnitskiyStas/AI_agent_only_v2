@@ -13,3 +13,5 @@ part of every spawn of that agent, so keep each one short. `include_rules: []` i
 ("the best code is the code you never wrote"), rewritten for this workflow: it never overrides contracts, ADRs,
 required tests or human gates. Measure its effect with `/agent-stats` (`Out/call`, `Output`) using `--since <date>`
 before and after.
+
+- `model-budget` — cost ladder for model/effort choice (Codex orchestrator). Delivered through the `AGENTS.md` `model-budget` marker block, not `include_rules`.

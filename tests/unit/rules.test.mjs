@@ -56,3 +56,18 @@ test("runtime_hints.effort overrides the tier effort in both runtimes; other age
   assert.match(rd(".codex/agents/project-architect.toml"), /model_reasoning_effort = "medium"/);
   assert.match(rd(".claude/agents/security-reviewer.md"), /^effort: high$/m);
 });
+
+test("model-budget: frontier is not xhigh on Codex, and the AGENTS.md block is synced between markers", () => {
+  const mm = readFileSync(join(ROOT, "adapters/codex/model-map.yaml"), "utf8");
+  assert.match(mm, /frontier: medium/);
+  const rule = ruleText("model-budget");
+  for (const must of ["astra", "ONE step at a time", "never self-chosen", "one `astra` agent"]) assert.ok(rule.includes(must), must);
+  const d = mkdtempSync(join(tmpdir(), "mb-"));
+  assert.equal(node([join(ROOT, "scripts/vendor-into.mjs"), d]).status, 0);
+  writeFileSync(join(d, "AGENTS.md"), "# X\n<!-- model-budget:start -->\nold\n<!-- model-budget:end -->\n");
+  assert.equal(node([join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d, "--target", "codex"]).status, 0);
+  const md = readFileSync(join(d, "AGENTS.md"), "utf8");
+  assert.ok(md.includes("## Rule: model budget") && !md.includes("\nold\n"));
+  assert.equal(node([join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d, "--target", "codex", "--check"]).status, 0);
+  rmSync(d, { recursive: true, force: true });
+});
