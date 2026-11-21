@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Fix `codex-usage.mjs`: a subagent rollout embeds its parent's `session_meta`; the first one is now the identity (custom agents like `frontend-developer` were being counted as `main`).
+
 ## 2.5.0
 
 - `codex-usage.mjs` (in `.codex/hooks/lib/`): token usage of a project's Codex sessions from Codex's own

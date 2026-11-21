@@ -40,3 +40,17 @@ test("codex-usage: per-project, per-agent and per-model usage from rollout delta
   assert.equal(run("--since", "2026-12-01").length, 0);
   rmSync(home, { recursive: true, force: true });
 });
+
+test("codex-usage: a subagent rollout embeds its parent's session_meta — the first one is its identity", () => {
+  const home = mkdtempSync(join(tmpdir(), "cxu2-"));
+  const dir = join(home, "sessions/2026/11/20");
+  mkdirSync(dir, { recursive: true });
+  const proj = join(home, "proj");
+  const child = { subagent: { thread_spawn: { parent_thread_id: "p", agent_role: "frontend-developer" } } };
+  const body = rollout("child001", proj, child, [["gpt-6.2-sol", "medium", 1000, 900, 100, 40]]).split("\n");
+  body.splice(1, 0, line("2026-11-20T10:00:00Z", "session_meta", { id: "parent01", cwd: proj, source: "vscode" }));
+  writeFileSync(join(dir, "child.jsonl"), body.join("\n"));
+  const rows = JSON.parse(spawnSync(process.execPath, [SCRIPT, "--project", proj, "--codex-home", home, "--json"], { encoding: "utf8" }).stdout).rows;
+  assert.deepEqual(rows.map((r) => r.key), ["frontend-developer"]);
+  rmSync(home, { recursive: true, force: true });
+});

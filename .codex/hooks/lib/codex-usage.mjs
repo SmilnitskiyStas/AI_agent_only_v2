@@ -71,6 +71,8 @@ for (const f of rollouts()) {
     let x;
     try { x = JSON.parse(line); } catch { continue; }
     if (x.type === "session_meta") {
+      // A subagent rollout embeds its parent's session_meta after its own — identity is the first one.
+      if (meta) continue;
       meta = x.payload;
       sid = meta.id || sid;
       if (!inProject(meta.cwd)) { meta = null; break; }
