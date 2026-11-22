@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Fix: sync-agents failed (`SKILL.md has no frontmatter`) and `--check` reported false drift on Windows checkouts with `core.autocrlf` (CRLF files). Sources and generated files are compared LF-normalised.
+
 ## 2.6.0
 
 - Codex `frontier` tier now maps to `gpt-6.2-astra` **medium** (was xhigh, which exhausted plan limits fast).

@@ -40,7 +40,7 @@ function syncClaude({ agents, modelMap, skillFilter }) {
   const changes = [];
   for (const [fname, content] of wanted) {
     const target = join(dir, fname);
-    const cur = existsSync(target) ? readFileSync(target, "utf8") : null;
+    const cur = existsSync(target) ? readFileSync(target, "utf8").replace(/\r\n/g, "\n") : null;
     if (cur !== content) {
       drift++;
       changes.push(`${cur === null ? "create" : "update"} ${claude.TARGET_DIR}/${fname}`);

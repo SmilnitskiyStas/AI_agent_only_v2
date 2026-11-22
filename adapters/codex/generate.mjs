@@ -59,7 +59,7 @@ ${rules}`;
 function skillIndex() {
   const idx = new Map();
   for (const sk of listSharedSkills()) {
-    const src = readFileSync(sk.abs, "utf8");
+    const src = readFileSync(sk.abs, "utf8").replace(/\r\n/g, "\n");
     const m = src.match(/description:\s*>-?\s*\n([\s\S]*?)\n---/) || src.match(/description:\s*"?([^"\n]+)"?/);
     const d = (m ? m[1] : "").replace(/\s+/g, " ").trim();
     idx.set(sk.slug, { desc: d.length > 220 ? d.slice(0, 217).replace(/\s+\S*$/, "") + "…" : d });
@@ -114,7 +114,7 @@ export function syncCodex({ check, agents, modelMap }) {
   const changes = [];
   for (const [fname, content] of wanted) {
     const target = join(dir, fname);
-    const cur = existsSync(target) ? readFileSync(target, "utf8") : null;
+    const cur = existsSync(target) ? readFileSync(target, "utf8").replace(/\r\n/g, "\n") : null;
     if (cur !== content) {
       drift++;
       changes.push(`${cur === null ? "create" : "update"} ${TARGET_DIR}/${fname}`);

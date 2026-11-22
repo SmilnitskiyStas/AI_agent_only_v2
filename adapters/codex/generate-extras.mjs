@@ -64,7 +64,7 @@ export function syncCodexExtras({ check, skillFilter = null }) {
   let drift = 0;
   const changes = [];
   const write = (target, content, label) => {
-    const cur = existsSync(target) ? readFileSync(target, "utf8") : null;
+    const cur = existsSync(target) ? readFileSync(target, "utf8").replace(/\r\n/g, "\n") : null;
     if (cur === content) return;
     drift++;
     changes.push(`${cur === null ? "create" : "update"} ${label}`);

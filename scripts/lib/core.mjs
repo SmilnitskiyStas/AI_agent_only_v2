@@ -29,10 +29,10 @@ export function copySupportDirs({ check }) {
   const changes = [];
   for (const dir of ["workflow", "schemas", "templates"]) {
     for (const f of listFiles(dir, "").filter((x) => /\.(md|json)$/.test(x))) {
-      const src = readFileSync(p(f), "utf8");
+      const src = readFileSync(p(f), "utf8").replace(/\r\n/g, "\n");
       const body = f.endsWith(".md") ? `${MARK}\n${src}` : src;
       const target = pp(".claude", f);
-      const cur = existsSync(target) ? readFileSync(target, "utf8") : null;
+      const cur = existsSync(target) ? readFileSync(target, "utf8").replace(/\r\n/g, "\n") : null;
       if (cur !== body) {
         drift++;
         changes.push(`${cur === null ? "create" : "update"} .claude/${f}`);

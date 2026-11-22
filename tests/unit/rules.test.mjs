@@ -71,3 +71,18 @@ test("model-budget: frontier is not xhigh on Codex, and the AGENTS.md block is s
   assert.equal(node([join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d, "--target", "codex", "--check"]).status, 0);
   rmSync(d, { recursive: true, force: true });
 });
+
+test("CRLF checkouts (Windows autocrlf): a project skill with CRLF syncs, and --check stays clean", () => {
+  const d = mkdtempSync(join(tmpdir(), "crlf-"));
+  assert.equal(node([join(ROOT, "scripts/vendor-into.mjs"), d]).status, 0);
+  mkdirSync(join(d, ".ai/skills/stacks/x/demo"), { recursive: true });
+  writeFileSync(join(d, ".ai/skills/stacks/x/demo/SKILL.md"), "---\r\nname: demo\r\ndescription: Demo skill.\r\n---\r\n# Demo\r\n");
+  const sync = (...a) => node([join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d, ...a]);
+  assert.equal(sync().status, 0, "sync must not choke on CRLF frontmatter");
+  assert.match(readFileSync(join(d, ".claude/skills/demo/SKILL.md"), "utf8"), /^name: demo$/m);
+  // simulate git converting generated files to CRLF on checkout
+  const f = join(d, ".claude/skills/demo/SKILL.md");
+  writeFileSync(f, readFileSync(f, "utf8").replace(/\n/g, "\r\n"));
+  assert.equal(sync("--check").status, 0, "CRLF generated files are not drift");
+  rmSync(d, { recursive: true, force: true });
+});
