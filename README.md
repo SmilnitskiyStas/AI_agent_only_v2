@@ -208,6 +208,16 @@ gate, незалежно від того, наскільки чистий diff (
 сесії підкладає заповнений `activeContext.md` (≤ 2000 символів) і `compact-restore` робить те саме після
 compact. Політика: `workflow/memory-bank.md`. Вимкнути: `session_context: off` у `.ai/hooks.config.yaml`.
 
+## Новий проєкт
+
+```
+node scripts/new-project.mjs <dir> [--profile full|backend-service|nextjs-marketing] [--name ..] [--summary ..] [--github private|public]
+```
+
+Створює порожній git-репозиторій з оркестратором, `CLAUDE.md`, `AGENTS.md` (ростер + `model-budget`), memory bank і першим комітом;
+з `--github` ще й створює репозиторій через `gh` і пушить. Хуки не вмикаються. Потім у Claude Code Projects додайте цей
+GitHub-репозиторій (Environment → Repositories) і відкрийте новий потік. Існуючий проєкт — `vendor-into.mjs`.
+
 ## Версії
 
 `VERSION` + `CHANGELOG.md` (semver, git-тег `v<версія>`). Скрипт `node scripts/version.mjs [--latest]`

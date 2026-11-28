@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- `scripts/new-project.mjs`: bootstrap a new project with the orchestrator already installed and committed (git init, vendor, CLAUDE.md/AGENTS.md with roster + model-budget blocks, memory bank, first commit; `--github private|public` creates and pushes the repo via `gh`). For GitHub-backed Claude Code Projects.
+
 ## 2.6.2
 
 - `codex-usage.mjs`: `--by agent-model` shows which model/effort each agent actually ran with; zero-token `unknown` rows are hidden.
