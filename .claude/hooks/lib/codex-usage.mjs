@@ -4,7 +4,7 @@
 // the Codex counterpart of report-agent-runs.mjs.
 //
 //   node codex-usage.mjs [--project <dir>] [--since <ISO date>] [--until <ISO date>]
-//                        [--by agent|model|day|session] [--json] [--codex-home <dir>]
+//                        [--by agent|agent-model|model|day|session] [--json] [--codex-home <dir>]
 //
 // Numbers per group: sessions, turns, output tokens (thinking = reasoning share), cached share of
 // input. Usage is read as deltas of the cumulative `token_count` events and attributed to the
@@ -95,14 +95,14 @@ for (const f of rollouts()) {
   const agent = agentOf(meta);
   for (const e of local) {
     if (e.turn) continue;
-    const key = by === "model" ? `${e.model} ${e.effort}`.trim() : by === "day" ? e.day : by === "session" ? `${sid.slice(0, 8)} ${e.day}` : agent;
+    const key = by === "agent-model" ? `${agent} | ${e.model} ${e.effort}`.trim() : by === "model" ? `${e.model} ${e.effort}`.trim() : by === "day" ? e.day : by === "session" ? `${sid.slice(0, 8)} ${e.day}` : agent;
     const g = bucket(key);
     g.sessions.add(sid);
     add(g, e.delta);
   }
   for (const e of local) {
     if (!e.turn || Date.parse(e.ts) < since || Date.parse(e.ts) > until) continue;
-    const key = by === "model" ? `${e.model} ${e.effort}`.trim() : by === "day" ? e.ts.slice(0, 10) : by === "session" ? `${sid.slice(0, 8)} ${e.ts.slice(0, 10)}` : agent;
+    const key = by === "agent-model" ? `${agent} | ${e.model} ${e.effort}`.trim() : by === "model" ? `${e.model} ${e.effort}`.trim() : by === "day" ? e.ts.slice(0, 10) : by === "session" ? `${sid.slice(0, 8)} ${e.ts.slice(0, 10)}` : agent;
     bucket(key).turns++;
   }
 }
@@ -112,7 +112,7 @@ const rows = [...groups.entries()].map(([k, g]) => ({
   cachePct: g.input ? Math.round((100 * g.cached) / g.input) : 0,
   thinkPct: g.output ? Math.round((100 * g.reasoning) / g.output) : 0,
   outPerTurn: g.turns ? Math.round(g.output / g.turns) : 0,
-})).sort((a, b) => b.output - a.output);
+})).filter((r) => r.output > 0 || !r.key.endsWith("unknown")).sort((a, b) => b.output - a.output);
 
 if (args.includes("--json")) { console.log(JSON.stringify({ project, by, since: opt("since"), rows }, null, 2)); process.exit(0); }
 const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));

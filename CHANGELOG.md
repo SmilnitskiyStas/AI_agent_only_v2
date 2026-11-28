@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- `codex-usage.mjs`: `--by agent-model` shows which model/effort each agent actually ran with; zero-token `unknown` rows are hidden.
+
 ## 2.6.1
 
 - Fix: sync-agents failed (`SKILL.md has no frontmatter`) and `--check` reported false drift on Windows checkouts with `core.autocrlf` (CRLF files). Sources and generated files are compared LF-normalised.
