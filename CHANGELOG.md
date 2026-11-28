@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.6.2
 
 - `codex-usage.mjs`: `--by agent-model` shows which model/effort each agent actually ran with; zero-token `unknown` rows are hidden.
 
