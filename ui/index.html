@@ -40,6 +40,7 @@
     <button id="refresh">Оновити список</button>
   </div>
 
+  <div id="appBanner" class="card banner hide"><span id="appBannerText"></span> <button class="primary" id="appUpdate">Оновити бібліотеку</button></div>
   <div id="banner" class="card banner hide"></div>
 
   <div class="bar">
@@ -162,7 +163,21 @@ $("scanGo").onclick = async () => {
 };
 $("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), profile: $("addProfile").value });
 $("newGo").onclick = () => action(`Створити новий проєкт у ${$("newDir").value}?`, "/api/new", { dir: $("newDir").value.trim(), name: $("newName").value.trim() || undefined, profile: $("newProfile").value });
-load().catch((e) => log(String(e)));
+async function checkApp() {
+  try {
+    const c = await api("/api/check");
+    $("appBanner").classList.toggle("hide", !c.appUpdate);
+    if (c.appUpdate) $("appBannerText").textContent = `Вийшла нова версія застосунку: v${c.latestRemote} (у вас v${c.library}).`;
+  } catch { /* offline */ }
+}
+$("appUpdate").onclick = async () => {
+  if (!confirm("Оновити папку бібліотеки до останньої версії (git pull, лише fast-forward)? Проєкти після цього треба оновити окремо.")) return;
+  $("appUpdate").disabled = true;
+  try { say(await api("/api/self-update", {})); } catch (e) { log(String(e)); }
+  $("appUpdate").disabled = false;
+  await load(); await checkApp();
+};
+load().then(checkApp).catch((e) => log(String(e)));
 </script>
 </body>
 </html>

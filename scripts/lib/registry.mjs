@@ -115,6 +115,9 @@ export function changelogFor(path) {
   return { from, to, notes: existsSync(f) ? changelogBetween(readFileSync(f, "utf8"), from, to) : "" };
 }
 
+// Inside Electron, process.execPath is the Electron binary: children must run it as plain Node.
+export const childEnv = () => ({ ...process.env, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}) });
+
 // A project that uses only one runtime must only get that runtime regenerated (e.g. Codex-only projects keep their own .claude/).
 const targetArgs = (p) => {
   const r = inspect(p).runtimes || [];
@@ -122,7 +125,7 @@ const targetArgs = (p) => {
 };
 
 function run(label, script, args, log) {
-  const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env: childEnv(), windowsHide: true });
   const out = `${r.stdout || ""}${r.stderr || ""}`.trim();
   log.push(`$ ${label}${out ? `\n${out}` : ""}`);
   return r.status === 0;
@@ -186,7 +189,7 @@ export function newProject(dir, { name, profile = "full", summary } = {}) {
   const args = [join(ROOT, "scripts", "new-project.mjs"), norm(dir), "--profile", profile];
   if (name) args.push("--name", name);
   if (summary) args.push("--summary", summary);
-  const r = spawnSync(process.execPath, args, { encoding: "utf8" });
+  const r = spawnSync(process.execPath, args, { encoding: "utf8", env: childEnv(), windowsHide: true });
   const log = [`${r.stdout || ""}${r.stderr || ""}`.trim()];
   if (r.status === 0) register(dir);
   return { ok: r.status === 0, log };

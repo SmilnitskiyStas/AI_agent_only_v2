@@ -1,0 +1,34 @@
+{
+  "name": "agent-system-manager",
+  "productName": "Agent System",
+  "version": "1.0.0",
+  "description": "Desktop manager for the agent-system orchestrator: projects, versions, updates, tray notifications",
+  "main": "main.js",
+  "private": true,
+  "author": "agent-system",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "icon": "node build/make-icon.mjs",
+    "dist": "node prebuild.js && electron-builder --win nsis --publish never"
+  },
+  "build": {
+    "appId": "com.agentsystem.manager",
+    "productName": "Agent System",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "config.default.json", "build/icon.png", "package.json"],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Agent System"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

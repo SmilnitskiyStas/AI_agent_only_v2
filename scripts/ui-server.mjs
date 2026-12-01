@@ -4,11 +4,14 @@ import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
 import { ROOT } from "./lib/core.mjs";
 import * as R from "./lib/registry.mjs";
 
 const PAGE = join(ROOT, "ui", "index.html");
+const CLI = join(ROOT, "scripts", "agent-system.mjs");
+// Network/git work runs in a child process so a slow connection never freezes the server (or the Electron window).
+const cli = (args) => new Promise((ok) => execFile(process.execPath, [CLI, ...args], { env: R.childEnv(), windowsHide: true, timeout: 120000 }, (err, stdout, stderr) => ok({ code: err ? (err.code ?? 1) : 0, out: String(stdout || ""), err: String(stderr || "") })));
 
 export function startUi({ port = 4777, open = true } = {}) {
   const token = randomBytes(16).toString("hex");
@@ -36,8 +39,8 @@ export function startUi({ port = 4777, open = true } = {}) {
       const b = req.method === "POST" ? await readBody(req) : {};
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/state": return send(res, 200, R.state());
-        case "GET /api/check": return send(res, 200, R.check());
-        case "POST /api/self-update": return send(res, 200, R.selfUpdate());
+        case "GET /api/check": { const r = await cli(["check", "--json"]); try { return send(res, 200, JSON.parse(r.out)); } catch { return send(res, 200, { error: "check failed" }); } }
+        case "POST /api/self-update": { const r = await cli(["self-update"]); return send(res, 200, { ok: r.code === 0, log: [r.out + r.err] }); }
         case "GET /api/changelog": return send(res, 200, R.changelogFor(url.searchParams.get("path")));
         case "POST /api/scan": return send(res, 200, { found: R.scan(b.dir, 3).map((p) => ({ path: p, registered: known(p) })) });
         case "POST /api/register": return send(res, 200, { added: (b.paths || []).filter((p) => R.hasInstall(p)).map((p) => (R.register(p), p)) });

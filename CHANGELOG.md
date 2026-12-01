@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Desktop app on Electron (`app/`): own window (the project table), tray icon, autostart with Windows, notifications about outdated projects and new releases, "update library" button; NSIS installer via `cd app && npm run dist`. Replaces the PowerShell tray script. `/api/check` and `/api/self-update` run in a child process so the window never freezes.
+
 ## 2.10.0
 
 - Tray app for Windows (`tray/install-tray.ps1`): starts with Windows, checks every 6 h for projects behind the library and for a newer library release, notifies, opens the UI on click, and can fast-forward the library (`agent-system self-update`). New CLI: `agent-system check [--json] [--offline]`, `self-update`.
