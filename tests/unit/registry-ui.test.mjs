@@ -105,3 +105,29 @@ test("check --json reports outdated projects without touching the network when -
   rmSync(home, { recursive: true, force: true });
   rmSync(base, { recursive: true, force: true });
 });
+
+test("commitGenerated commits only generated files, unblocks the next update, and leaves other work alone", async () => {
+  const home = mkdtempSync(join(tmpdir(), "reg-home4-"));
+  const base = mkdtempSync(join(tmpdir(), "reg-proj4-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  const proj = join(base, "p");
+  mkdirSync(proj);
+  const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  assert.ok(R.install(proj).ok);
+  git("add", "-A"); git("commit", "-q", "-m", "base");
+  writeFileSync(join(proj, ".agent-system/VERSION"), "1.0.0\n");
+  git("commit", "-qam", "old version");
+  assert.ok(R.upgrade(proj).ok);
+  assert.ok(R.inspect(proj).dirtyGenerated > 0, "update leaves generated files uncommitted");
+  writeFileSync(join(proj, "my-work.txt"), "user file\n");
+  writeFileSync(join(proj, "README.md"), "user edit\n");
+  assert.ok(R.commitGenerated(proj).ok);
+  assert.equal(R.inspect(proj).dirtyGenerated, 0);
+  assert.ok(git("status", "--porcelain").stdout.includes("my-work.txt"), "user's untracked file untouched");
+  assert.ok(!git("show", "--name-only", "--format=", "HEAD").stdout.includes("my-work.txt"));
+  assert.ok(R.commitGenerated(proj).log[0].includes("nothing to commit"));
+  rmSync(home, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true });
+});

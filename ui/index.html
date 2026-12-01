@@ -116,7 +116,9 @@ function render() {
   for (const p of S.projects) {
     const cb = el("input", { type: "checkbox", checked: selected.has(p.path), disabled: !["outdated", "current", "ahead"].includes(p.status) });
     cb.onchange = () => { cb.checked ? selected.add(p.path) : selected.delete(p.path); sync(); };
-    const warn = p.dirtyGenerated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ змінені згенеровані файли (${p.dirtyGenerated}) — оновлення зупиниться`) : "";
+    const commitBtn = el("button", { className: "link", textContent: "закомітити оновлення" });
+    commitBtn.onclick = () => action(`Закомітити змінені файли оркестратора (${p.dirtyGenerated}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path });
+    const warn = p.dirtyGenerated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ незакомічені зміни в згенерованих файлах (${p.dirtyGenerated}) — оновлення зупиниться. Зазвичай це результат попереднього оновлення. `, commitBtn) : "";
     const notes = el("button", { className: "link", textContent: "що нового" }); notes.onclick = () => showNotes(p);
     const proto = el("button", { className: "link", textContent: "увімкнути" }); proto.onclick = () => action(`Увімкнути протокол старту в ${p.name}? Додасть маркери в CLAUDE.md/AGENTS.md і хук session-context (нічого не комітить).`, "/api/protocol", { path: p.path });
     const forget = el("button", { className: "link", textContent: "прибрати" }); forget.onclick = () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path });

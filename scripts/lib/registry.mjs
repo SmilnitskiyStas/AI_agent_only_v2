@@ -78,6 +78,11 @@ function hookEnabled(p) {
   });
 }
 
+// Only the paths this project's runtimes generate (a Codex-only project owns .claude itself).
+export function generatedPaths(runtimes) {
+  return GENERATED_PATHS.filter((g) => !(runtimes.length === 1 && ((runtimes[0] === "codex" && g.startsWith(".claude")) || (runtimes[0] === "claude" && g.startsWith(".codex")))));
+}
+
 export function inspect(path, latest = libraryInfo().version) {
   const p = norm(path);
   const o = { path: p, name: basename(p), exists: existsSync(p), version: null, latest, status: "missing" };
@@ -93,7 +98,7 @@ export function inspect(path, latest = libraryInfo().version) {
   o.git = g.status === 0;
   if (o.git) {
     o.branch = g.stdout.trim();
-    o.dirtyGenerated = git(p, "status", "--porcelain", "--untracked-files=no", "--", ...GENERATED_PATHS).stdout.split("\n").filter(Boolean).length;
+    o.dirtyGenerated = git(p, "status", "--porcelain", "--untracked-files=no", "--", ...generatedPaths(o.runtimes)).stdout.split("\n").filter(Boolean).length;
     o.dirtyTotal = git(p, "status", "--porcelain").stdout.split("\n").filter(Boolean).length;
   }
   o.protocol = { claude: protocolState(join(p, "CLAUDE.md")), codex: protocolState(join(p, "AGENTS.md")) };
@@ -219,4 +224,20 @@ ${(r.stdout || "") + (r.stderr || "")}`.trim()); return r; };
   const before = libraryInfo().version;
   const r = g("pull", "--ff-only", REPO_URL, "main");
   return { ok: r.status === 0, from: before, to: libraryInfo().version, log };
+}
+
+// Commit only the generated orchestrator files (e.g. the result of a previous update) so the next update can run.
+export function commitGenerated(path) {
+  const p = norm(path);
+  const o = inspect(p);
+  if (!o.git) return { ok: false, log: ["not a git repository"] };
+  const paths = generatedPaths(o.runtimes).filter((g) => existsSync(join(p, g)));
+  const log = [];
+  const g = (...a) => { const r = git(p, ...a); const out = (r.stdout || r.stderr || "").trim(); log.push(`$ git ${a.slice(0, 3).join(" ")}${out ? `\n${out}` : ""}`); return r; };
+  g("add", "--", ...paths);
+  const staged = git(p, "diff", "--cached", "--name-only", "--", ...paths).stdout.split("\n").filter(Boolean);
+  if (!staged.length) return { ok: true, log: ["nothing to commit in generated files"] };
+  const ident = git(p, "config", "user.email").stdout.trim() ? [] : ["-c", "user.name=agent-system", "-c", "user.email=agent-system@localhost"];
+  const r = g(...ident, "-c", "core.autocrlf=false", "commit", "-q", "-m", `chore: agent-system v${o.version}`, "--", ...paths);
+  return { ok: r.status === 0, files: staged.length, log };
 }

@@ -48,6 +48,7 @@ export function startUi({ port = 4777, open = true } = {}) {
         case "POST /api/install": return send(res, 200, R.install(b.path, { profile: b.profile }));
         case "POST /api/new": return send(res, 200, R.newProject(b.dir, b));
         case "POST /api/upgrade": return send(res, 200, { results: (b.paths || []).filter(known).map((p) => R.upgrade(p, { force: !!b.force })) });
+        case "POST /api/commit-generated": return send(res, 200, known(b.path) ? R.commitGenerated(b.path) : { ok: false, log: ["project is not registered"] });
         case "POST /api/protocol": return send(res, 200, known(b.path) ? R.enableStartProtocol(b.path) : { ok: false, log: ["project is not registered"] });
         default: return send(res, 404, { error: "not found" });
       }
