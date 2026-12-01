@@ -71,11 +71,18 @@ const cliJson = (args) => new Promise((ok) => {
 
 // ---------- icons ----------
 function statusIcon(color) {
-  const S = 32, buf = Buffer.alloc(S * S * 4);
+  // app logo (build/icon.png) + a status badge in the top-right corner
+  const S = 32;
+  const logo = nativeImage.createFromPath(path.join(__dirname, "build", "icon.png")).resize({ width: S, height: S, quality: "best" });
+  const buf = Buffer.from(logo.toBitmap()); // BGRA
   const [r, g, b] = color;
+  const cx = 24, cy = 8;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const d = Math.hypot(x - 15.5, y - 15.5), i = (y * S + x) * 4;
-    if (d <= 14) { const ring = d > 12; buf[i] = ring ? 255 : b; buf[i + 1] = ring ? 255 : g; buf[i + 2] = ring ? 255 : r; buf[i + 3] = 255; }
+    const d = Math.hypot(x - cx, y - cy), i = (y * S + x) * 4;
+    if (d <= 8.5) { // white ring, then the status colour
+      const ring = d > 6.6;
+      buf[i] = ring ? 255 : b; buf[i + 1] = ring ? 255 : g; buf[i + 2] = ring ? 255 : r; buf[i + 3] = 255;
+    }
   }
   return nativeImage.createFromBitmap(buf, { width: S, height: S, scaleFactor: 2 });
 }
@@ -173,6 +180,7 @@ app.whenReady().then(async () => {
   link = (await U.startUi({ port, open: false })).link;
 
   if (SELFTEST) {
+    for (const k of Object.keys(COLORS)) fs.writeFileSync(path.join(require("node:os").tmpdir(), `tray-${k}.png`), statusIcon(COLORS[k]).resize({ width: 128, height: 128 }).toPNG());
     const token = new URL(link).searchParams.get("t");
     const st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers: { "x-token": token } })).json();
     const chk = await cliJson(["check", "--json", "--offline"]);
