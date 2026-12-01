@@ -18,6 +18,7 @@ const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 app.setAppUserModelId("com.agentsystem.manager");
 if (!SELFTEST && !app.requestSingleInstanceLock()) { app.quit(); }
 
+let lastCheckAt = 0, pending = false;
 let win = null, tray = null, quitting = false, lib = null, link = null, last = null, checking = false;
 
 // ---------- config (userData/config.json) ----------
@@ -107,6 +108,7 @@ function createWindow() {
   win.on("close", (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(`http://127.0.0.1:${new URL(link).port}/`)) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  win.on("focus", () => { if (Date.now() - lastCheckAt > 60 * 1000) runCheck(false); });
   win.on("closed", () => { win = null; });
 }
 
@@ -119,10 +121,11 @@ function notify(title, body) {
 }
 
 async function runCheck(manual) {
-  if (checking) return;
-  checking = true;
+  if (checking) { pending = true; return; }
+  checking = true; lastCheckAt = Date.now();
   const res = await cliJson(["check", "--json"]);
   checking = false;
+  if (pending) { pending = false; setImmediate(() => runCheck(false)); }
   if (!res.json) {
     setTray("unknown", "Перевірка не вдалась");
     if (manual) notify("Agent System", "Не вдалось виконати перевірку (git/мережа?).");
@@ -177,7 +180,9 @@ app.whenReady().then(async () => {
   if (!lib) return app.quit();
   const U = await importLib("scripts/ui-server.mjs");
   const port = await freePort();
-  link = (await U.startUi({ port, open: false })).link;
+  let debounce = null;
+  const onChange = () => { clearTimeout(debounce); debounce = setTimeout(() => runCheck(false), 1500); };
+  link = (await U.startUi({ port, open: false, onChange })).link;
 
   if (SELFTEST) {
     for (const k of Object.keys(COLORS)) fs.writeFileSync(path.join(require("node:os").tmpdir(), `tray-${k}.png`), statusIcon(COLORS[k]).resize({ width: 128, height: 128 }).toPNG());

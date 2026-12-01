@@ -131,3 +131,25 @@ test("commitGenerated commits only generated files, unblocks the next update, an
   rmSync(home, { recursive: true, force: true });
   rmSync(base, { recursive: true, force: true });
 });
+
+test("ui server calls onChange after a POST action (the tray refreshes its status from it)", async () => {
+  const home = mkdtempSync(join(tmpdir(), "ui-home2-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const { startUi } = await import("../../scripts/ui-server.mjs");
+  const port = 4900 + Math.floor(Math.random() * 90);
+  let calls = 0;
+  const { server, link } = await startUi({ port, open: false, onChange: () => { calls++; } });
+  try {
+    const token = new URL(link).searchParams.get("t");
+    const h = { "x-token": token, "content-type": "application/json" };
+    await fetch(`http://127.0.0.1:${port}/api/state`, { headers: h });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(calls, 0, "reads do not trigger it");
+    await fetch(`http://127.0.0.1:${port}/api/forget`, { method: "POST", headers: h, body: JSON.stringify({ path: "nowhere" }) });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(calls, 1);
+  } finally {
+    server.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

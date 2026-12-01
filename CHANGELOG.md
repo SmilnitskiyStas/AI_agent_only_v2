@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Desktop app: the tray status refreshes right after any action in the window (update, commit, add, forget) and when the window regains focus, instead of waiting for the 6-hour check. `startUi({ onChange })` hook for hosts. Needs the new installer (shell change).
+
 ## 2.12.0
 
 - UI/app: "закомітити оновлення" button next to a project whose generated files are uncommitted (the usual leftover of the previous update): commits only the orchestrator paths of that project (runtime-aware: a Codex-only project never has `.claude` committed), locally, so the next update is no longer blocked. The dirty check is runtime-aware as well.

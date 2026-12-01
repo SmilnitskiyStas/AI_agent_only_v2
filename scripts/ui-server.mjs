@@ -13,7 +13,8 @@ const CLI = join(ROOT, "scripts", "agent-system.mjs");
 // Network/git work runs in a child process so a slow connection never freezes the server (or the Electron window).
 const cli = (args) => new Promise((ok) => execFile(process.execPath, [CLI, ...args], { env: R.childEnv(), windowsHide: true, timeout: 120000 }, (err, stdout, stderr) => ok({ code: err ? (err.code ?? 1) : 0, out: String(stdout || ""), err: String(stderr || "") })));
 
-export function startUi({ port = 4777, open = true } = {}) {
+// onChange (optional): called after any POST action finished, so a host (the Electron tray) can refresh its status.
+export function startUi({ port = 4777, open = true, onChange = null } = {}) {
   const token = randomBytes(16).toString("hex");
   const hostOk = (h) => new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(h || "");
   const send = (res, code, body, type = "application/json; charset=utf-8") => {
@@ -37,6 +38,7 @@ export function startUi({ port = 4777, open = true } = {}) {
     if (!url.pathname.startsWith("/api/") || req.headers["x-token"] !== token) return send(res, 403, { error: "forbidden" });
     try {
       const b = req.method === "POST" ? await readBody(req) : {};
+      if (req.method === "POST" && onChange) res.on("finish", () => { try { onChange(); } catch { /* host callback must never break the API */ } });
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/state": return send(res, 200, R.state());
         case "GET /api/check": { const r = await cli(["check", "--json"]); try { return send(res, 200, JSON.parse(r.out)); } catch { return send(res, 200, { error: "check failed" }); } }
