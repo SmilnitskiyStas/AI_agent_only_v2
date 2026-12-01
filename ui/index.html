@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent System — проєкти</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --mut:#667085; --line:#e4e7ec; --acc:#2f5bea; --ok:#1a7f4b; --warn:#b54708; --bad:#b42318; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151c; --card:#1a1f2a; --ink:#e7eaf0; --mut:#98a2b3; --line:#2a3140; --acc:#6d8cff; --ok:#4cc38a; --warn:#f0a35e; --bad:#f08c82; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,Segoe UI,sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:0 0 8px; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .mut { color:var(--mut); font-size:12px; word-break:break-all; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:14px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:6px 12px; border-radius:8px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--acc); } button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.link { border:0; background:none; color:var(--acc); padding:2px 4px; }
+  input, select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  input.wide { width:min(420px,100%); }
+  table { width:100%; border-collapse:collapse; } th { text-align:left; color:var(--mut); font-weight:500; font-size:12px; }
+  th, td { padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; } tr:last-child td { border-bottom:0; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; border:1px solid currentColor; }
+  .current { color:var(--ok); } .outdated { color:var(--warn); } .missing, .not-installed { color:var(--bad); } .ahead { color:var(--acc); }
+  .chip { display:inline-block; font-size:11px; padding:0 6px; border:1px solid var(--line); border-radius:6px; margin-right:4px; color:var(--mut); }
+  .banner { background:#fff6e5; border:1px solid #f1c27d; color:#7a4a00; } @media (prefers-color-scheme: dark) { .banner { background:#2b2112; border-color:#6b4c1c; color:#f0c58a; } }
+  pre { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; max-height:320px; overflow:auto; font-size:12px; margin:8px 0 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px; align-items:end; }
+  label { display:block; font-size:12px; color:var(--mut); margin-bottom:2px; }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Agent System — проєкти</h1><div class="mut" id="meta"></div></div>
+    <button id="refresh">Оновити список</button>
+  </div>
+
+  <div id="banner" class="card banner hide"></div>
+
+  <div class="bar">
+    <button class="primary" id="upgrade" disabled>Оновити вибрані</button>
+    <button id="pickOld">Вибрати застарілі</button>
+    <span style="flex:1"></span>
+    <button data-panel="scanP">Знайти проєкти…</button>
+    <button data-panel="addP">Встановити в проєкт…</button>
+    <button data-panel="newP">Новий проєкт…</button>
+  </div>
+
+  <div class="card hide" id="scanP">
+    <h2>Знайти проєкти з оркестратором</h2>
+    <div class="grid"><div><label>Папка для пошуку (до 3 рівнів углиб)</label><input class="wide" id="scanDir" placeholder="C:\Users\...\source"></div><div><button id="scanGo">Шукати</button></div></div>
+    <div id="scanRes"></div>
+  </div>
+  <div class="card hide" id="addP">
+    <h2>Встановити оркестратор в існуючий проєкт</h2>
+    <div class="grid"><div><label>Шлях до папки проєкту</label><input class="wide" id="addDir"></div>
+    <div><label>Профіль</label><select id="addProfile"><option>full</option><option>backend-service</option><option>nextjs-marketing</option></select></div>
+    <div><button id="addGo">Встановити</button></div></div>
+    <div class="mut">Створює .agent-system, .claude, .codex. Нічого не комітить і не публікує.</div>
+  </div>
+  <div class="card hide" id="newP">
+    <h2>Новий проєкт (порожня папка)</h2>
+    <div class="grid"><div><label>Шлях до нової папки</label><input class="wide" id="newDir"></div>
+    <div><label>Назва</label><input id="newName"></div>
+    <div><label>Профіль</label><select id="newProfile"><option>full</option><option>backend-service</option><option>nextjs-marketing</option></select></div>
+    <div><button id="newGo">Створити</button></div></div>
+    <div class="mut">git init + перший коміт, CLAUDE.md/AGENTS.md, memory bank, хук session-context. На GitHub не публікується.</div>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead><tr><th></th><th>Проєкт</th><th>Версія</th><th>Статус</th><th>Runtime</th><th>Протокол старту</th><th>Git</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="mut hide">Список порожній. Натисніть «Знайти проєкти…» або «Встановити в проєкт…».</div>
+  </div>
+
+  <div class="card hide" id="notes"><h2 id="notesT"></h2><pre id="notesB"></pre></div>
+  <div class="card hide" id="logC"><h2>Журнал</h2><pre id="log"></pre></div>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+const api = async (path, body) => {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "x-token": TOKEN, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
+};
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); kids.flat().forEach((k) => e.append(k)); return e; };
+const STATUS = { current: "актуальна", outdated: "застаріла", ahead: "новіша за бібліотеку", missing: "папки немає", "not-installed": "не встановлено" };
+let S = { projects: [] };
+const selected = new Set();
+
+function log(text) { $("logC").classList.remove("hide"); $("log").textContent = text; }
+const say = (r) => log((r.results ? r.results.flatMap((x) => [`${x.ok ? "✓" : "✗"} ${x.path}  ${x.from || ""}${x.to && x.to !== x.from ? " → " + x.to : ""}`, ...x.log.map((l) => "   " + l)]) : r.log || []).join("\n"));
+
+function protoCell(p) {
+  const f = (v) => ({ synced: "✓", markers: "…", none: "немає", absent: "—" }[v] || v);
+  return el("span", { title: "CLAUDE.md / AGENTS.md; хук session-context" },
+    `CLAUDE ${f(p.protocol?.claude)} · AGENTS ${f(p.protocol?.codex)} · хук ${p.sessionHook ? "✓" : "—"}`);
+}
+
+function render() {
+  $("meta").textContent = `Бібліотека v${S.library.version}${S.library.commit ? " @ " + S.library.commit : ""} · реєстр: ${S.registry}`;
+  const old = S.projects.filter((p) => p.status === "outdated");
+  $("banner").classList.toggle("hide", !old.length);
+  $("banner").textContent = old.length ? `Вийшла версія ${S.library.version}. Застаріло проєктів: ${old.length} (${old.map((p) => p.name).join(", ")}). Позначте потрібні й натисніть «Оновити вибрані».` : "";
+  $("empty").classList.toggle("hide", S.projects.length > 0);
+  const rows = $("rows"); rows.replaceChildren();
+  for (const p of S.projects) {
+    const cb = el("input", { type: "checkbox", checked: selected.has(p.path), disabled: !["outdated", "current", "ahead"].includes(p.status) });
+    cb.onchange = () => { cb.checked ? selected.add(p.path) : selected.delete(p.path); sync(); };
+    const warn = p.dirtyGenerated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ змінені згенеровані файли (${p.dirtyGenerated}) — оновлення зупиниться`) : "";
+    const notes = el("button", { className: "link", textContent: "що нового" }); notes.onclick = () => showNotes(p);
+    const proto = el("button", { className: "link", textContent: "увімкнути" }); proto.onclick = () => action(`Увімкнути протокол старту в ${p.name}? Додасть маркери в CLAUDE.md/AGENTS.md і хук session-context (нічого не комітить).`, "/api/protocol", { path: p.path });
+    const forget = el("button", { className: "link", textContent: "прибрати" }); forget.onclick = () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path });
+    rows.append(el("tr", {},
+      el("td", {}, cb),
+      el("td", {}, el("strong", {}, p.name), el("div", { className: "mut" }, p.path), warn),
+      el("td", {}, p.version ? (p.status === "outdated" ? `${p.version} → ${p.latest}` : p.version) : "—"),
+      el("td", {}, el("span", { className: `badge ${p.status}` }, STATUS[p.status] || p.status)),
+      el("td", {}, (p.runtimes || []).map((r) => el("span", { className: "chip" }, r))),
+      el("td", {}, protoCell(p), el("div", {}, p.status === "missing" || p.status === "not-installed" ? "" : proto)),
+      el("td", {}, p.git ? `${p.branch}${p.dirtyTotal ? ` · змін: ${p.dirtyTotal}` : ""}` : "—"),
+      el("td", {}, notes, forget)));
+  }
+  sync();
+}
+function sync() { $("upgrade").disabled = !selected.size; $("upgrade").textContent = selected.size ? `Оновити вибрані (${selected.size})` : "Оновити вибрані"; }
+
+async function load() { S = await api("/api/state"); for (const p of [...selected]) if (!S.projects.some((x) => x.path === p)) selected.delete(p); render(); }
+async function action(confirmText, path, body) {
+  if (confirmText && !confirm(confirmText)) return;
+  try { say(await api(path, body)); } catch (e) { log(String(e)); }
+  await load();
+}
+async function showNotes(p) {
+  const c = await api(`/api/changelog?path=${encodeURIComponent(p.path)}`);
+  $("notes").classList.remove("hide"); $("notesT").textContent = `${p.name}: що нового ${c.from} → ${c.to}`;
+  $("notesB").textContent = c.notes || "Немає змін (проєкт на актуальній версії).";
+}
+
+$("refresh").onclick = load;
+$("pickOld").onclick = () => { selected.clear(); S.projects.filter((p) => p.status === "outdated").forEach((p) => selected.add(p.path)); render(); };
+$("upgrade").onclick = () => {
+  const list = S.projects.filter((p) => selected.has(p.path));
+  action(`Оновити до v${S.library.version}:\n${list.map((p) => `• ${p.name} (${p.version})`).join("\n")}\n\nФайли оновляться в робочому дереві. Нічого не комітиться й не публікується.`, "/api/upgrade", { paths: list.map((p) => p.path) });
+};
+document.querySelectorAll("[data-panel]").forEach((b) => b.onclick = () => $(b.dataset.panel).classList.toggle("hide"));
+$("scanGo").onclick = async () => {
+  const r = await api("/api/scan", { dir: $("scanDir").value.trim() });
+  const box = $("scanRes"); box.replaceChildren();
+  if (!r.found.length) return box.append(el("div", { className: "mut" }, "Нічого не знайдено."));
+  const fresh = r.found.filter((f) => !f.registered);
+  box.append(el("pre", {}, r.found.map((f) => `${f.registered ? "✓ уже в списку" : "+ нове        "}  ${f.path}`).join("\n")));
+  if (fresh.length) { const b = el("button", { className: "primary", textContent: `Додати знайдені (${fresh.length})` }); b.onclick = () => action("", "/api/register", { paths: fresh.map((f) => f.path) }).then(() => box.replaceChildren()); box.append(b); }
+};
+$("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), profile: $("addProfile").value });
+$("newGo").onclick = () => action(`Створити новий проєкт у ${$("newDir").value}?`, "/api/new", { dir: $("newDir").value.trim(), name: $("newName").value.trim() || undefined, profile: $("newProfile").value });
+load().catch((e) => log(String(e)));
+</script>
+</body>
+</html>

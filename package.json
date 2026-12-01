@@ -1,0 +1,6 @@
+{
+  "name": "agent-system",
+  "private": true,
+  "description": "Vendor-neutral multi-agent library for Claude Code and Codex CLI",
+  "bin": { "agent-system": "scripts/agent-system.mjs" }
+}

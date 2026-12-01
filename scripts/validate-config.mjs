@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Validate the shared configuration. Exits non-zero on any error (spec §56).
-//   node scripts/validate-config.mjs
+//   node scripts/validate-config.mjs [--target claude|codex]   (target: check drift for one runtime only)
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { loadAgents, loadHookDefs, loadModelMap, knownSkillIds, ruleText, p, projectRoot, isProjectMode } from "./lib/core.mjs";
@@ -73,6 +73,8 @@ errors.push(...hookProblems);
 try {
   const syncArgs = [p("scripts/sync-agents.mjs"), "--check"];
   if (isProjectMode()) syncArgs.push("--project", projectRoot());
+  const ti = process.argv.indexOf("--target");
+  if (ti >= 0 && process.argv[ti + 1]) syncArgs.push("--target", process.argv[ti + 1]);
   execFileSync(process.execPath, syncArgs, { stdio: "pipe" });
 } catch (e) {
   errors.push("adapter drift: generated files are out of date — run `node scripts/sync-agents.mjs`");

@@ -1,0 +1,193 @@
+// Registry of projects that have the orchestrator installed + the operations the UI/CLI run on them.
+// The registry lives OUTSIDE every project (default ~/.agent-system/registry.json, override with
+// AGENT_SYSTEM_HOME) so it survives a project being deleted or moved. Nothing here commits or pushes.
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { ROOT } from "./core.mjs";
+import { libraryInfo, compareSemver } from "./version.mjs";
+import { GENERATED_PATHS, changelogBetween } from "../update-agent-system.mjs";
+
+export const registryFile = () => join(process.env.AGENT_SYSTEM_HOME || join(homedir(), ".agent-system"), "registry.json");
+const norm = (p) => resolve(p);
+const same = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();
+
+export function loadRegistry() {
+  try {
+    const j = JSON.parse(readFileSync(registryFile(), "utf8"));
+    return { projects: Array.isArray(j.projects) ? j.projects : [] };
+  } catch {
+    return { projects: [] };
+  }
+}
+
+function saveRegistry(reg) {
+  mkdirSync(dirname(registryFile()), { recursive: true });
+  writeFileSync(registryFile(), `${JSON.stringify(reg, null, 2)}\n`);
+}
+
+export function register(path) {
+  const p = norm(path);
+  const reg = loadRegistry();
+  if (!reg.projects.some((x) => same(x.path, p))) {
+    reg.projects.push({ path: p, name: basename(p), added: new Date().toISOString() });
+    saveRegistry(reg);
+    return true;
+  }
+  return false;
+}
+
+export function forget(path) {
+  const reg = loadRegistry();
+  const before = reg.projects.length;
+  reg.projects = reg.projects.filter((x) => !same(x.path, path));
+  saveRegistry(reg);
+  return reg.projects.length !== before;
+}
+
+export const hasInstall = (p) => existsSync(join(p, ".agent-system", ".vendor.json"));
+
+// Find installed projects under `dir` (depth-limited; skips dependency/build folders).
+export function scan(dir, depth = 3) {
+  const found = [];
+  const skip = new Set(["node_modules", ".git", "bin", "obj", ".next", "dist", "build", ".agent-system", ".claude", ".codex"]);
+  const walk = (d, left) => {
+    if (hasInstall(d)) { found.push(d); return; }
+    if (left <= 0) return;
+    let entries = [];
+    try { entries = readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) if (e.isDirectory() && !skip.has(e.name) && !e.name.startsWith(".")) walk(join(d, e.name), left - 1);
+  };
+  walk(norm(dir), depth);
+  return found;
+}
+
+const git = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8" });
+
+function protocolState(file) {
+  if (!existsSync(file)) return "absent";
+  const t = readFileSync(file, "utf8");
+  if (t.includes("<!-- start-protocol:start -->")) return t.includes("## Rule: start protocol") ? "synced" : "markers";
+  return "none";
+}
+
+function hookEnabled(p) {
+  return ["settings.json", "settings.local.json"].some((f) => {
+    try { return readFileSync(join(p, ".claude", f), "utf8").includes("session-context"); } catch { return false; }
+  });
+}
+
+export function inspect(path, latest = libraryInfo().version) {
+  const p = norm(path);
+  const o = { path: p, name: basename(p), exists: existsSync(p), version: null, latest, status: "missing" };
+  if (!o.exists) return o;
+  if (!hasInstall(p)) return { ...o, status: "not-installed" };
+  const info = libraryInfo(join(p, ".agent-system"));
+  o.version = info.version;
+  o.vendoredAt = info.vendoredAt;
+  const c = compareSemver(info.version, latest);
+  o.status = c < 0 ? "outdated" : c > 0 ? "ahead" : "current";
+  o.runtimes = [existsSync(join(p, ".claude", "agent-system.json")) && "claude", existsSync(join(p, ".codex", "agent-system.json")) && "codex"].filter(Boolean);
+  const g = git(p, "rev-parse", "--abbrev-ref", "HEAD");
+  o.git = g.status === 0;
+  if (o.git) {
+    o.branch = g.stdout.trim();
+    o.dirtyGenerated = git(p, "status", "--porcelain", "--untracked-files=no", "--", ...GENERATED_PATHS).stdout.split("\n").filter(Boolean).length;
+    o.dirtyTotal = git(p, "status", "--porcelain").stdout.split("\n").filter(Boolean).length;
+  }
+  o.protocol = { claude: protocolState(join(p, "CLAUDE.md")), codex: protocolState(join(p, "AGENTS.md")) };
+  o.sessionHook = hookEnabled(p) || existsSync(join(p, ".codex", "hooks.json"));
+  return o;
+}
+
+export function state() {
+  const lib = libraryInfo();
+  const projects = loadRegistry().projects.map((r) => ({ ...inspect(r.path, lib.version), added: r.added }));
+  return { library: { version: lib.version, commit: lib.commit, root: ROOT }, registry: registryFile(), projects };
+}
+
+export function changelogFor(path) {
+  const p = norm(path);
+  const from = hasInstall(p) ? libraryInfo(join(p, ".agent-system")).version : "0.0.0";
+  const to = libraryInfo().version;
+  const f = join(ROOT, "CHANGELOG.md");
+  return { from, to, notes: existsSync(f) ? changelogBetween(readFileSync(f, "utf8"), from, to) : "" };
+}
+
+// A project that uses only one runtime must only get that runtime regenerated (e.g. Codex-only projects keep their own .claude/).
+const targetArgs = (p) => {
+  const r = inspect(p).runtimes || [];
+  return r.length === 1 ? ["--target", r[0]] : [];
+};
+
+function run(label, script, args, log) {
+  const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  const out = `${r.stdout || ""}${r.stderr || ""}`.trim();
+  log.push(`$ ${label}${out ? `\n${out}` : ""}`);
+  return r.status === 0;
+}
+
+// Install the library into an existing project (and remember it). Never commits.
+export function install(path, { profile } = {}) {
+  const p = norm(path);
+  const log = [];
+  if (!existsSync(p)) return { ok: false, log: [`${p} does not exist`] };
+  const sync = join(p, ".agent-system", "scripts");
+  const ok = run("vendor-into", join(ROOT, "scripts", "vendor-into.mjs"), [p], log)
+    && run("sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...(profile ? ["--profile", profile] : [])], log)
+    && run("validate-config", join(sync, "validate-config.mjs"), ["--project", p, ...targetArgs(p)], log);
+  if (ok) register(p);
+  return { ok, log };
+}
+
+// Update one project to this library's version. Refuses when generated files have local edits.
+export function upgrade(path, { force = false } = {}) {
+  const p = norm(path);
+  const log = [];
+  const before = inspect(p);
+  if (before.status === "missing" || before.status === "not-installed") return { ok: false, path: p, log: [`not an installed project (${before.status})`] };
+  if (before.status === "current" && !force) return { ok: true, path: p, from: before.version, to: before.version, log: ["already up to date"] };
+  if (before.dirtyGenerated && !force) return { ok: false, path: p, from: before.version, log: [`generated files have uncommitted changes (${before.dirtyGenerated}) — commit or restore them first`] };
+  const sync = join(p, ".agent-system", "scripts");
+  const ok = run("vendor-into", join(ROOT, "scripts", "vendor-into.mjs"), [p], log)
+    && run("sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], log)
+    && run("validate-config", join(sync, "validate-config.mjs"), ["--project", p, ...targetArgs(p)], log);
+  const after = inspect(p);
+  return { ok, path: p, from: before.version, to: after.version, log };
+}
+
+// Add the start-protocol blocks to CLAUDE.md / AGENTS.md (if present) and enable the session-context hook.
+export function enableStartProtocol(path) {
+  const p = norm(path);
+  const log = [];
+  if (!hasInstall(p)) return { ok: false, log: ["not an installed project"] };
+  const block = "## Старт кожної сесії / гілки\n<!-- start-protocol:start -->\n<!-- start-protocol:end -->\n\n";
+  for (const f of ["CLAUDE.md", "AGENTS.md"]) {
+    const file = join(p, f);
+    if (!existsSync(file)) { log.push(`${f}: absent — skipped`); continue; }
+    const t = readFileSync(file, "utf8");
+    if (t.includes("<!-- start-protocol:start -->")) { log.push(`${f}: markers already present`); continue; }
+    const crlf = t.includes("\r\n");
+    const text = t.replace(/\r\n/g, "\n");
+    const m = /\n## /.exec(text);
+    const next = m ? `${text.slice(0, m.index + 1)}${block}${text.slice(m.index + 1)}` : `${text.trimEnd()}\n\n${block}`;
+    writeFileSync(file, crlf ? next.replace(/\n/g, "\r\n") : next);
+    log.push(`${f}: markers added`);
+  }
+  const s = join(p, ".agent-system", "scripts");
+  let ok = run("sync-agents", join(s, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], log);
+  ok = ok && run("enable session-context (Claude)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--apply", "--only", "session-context"], log);
+  if (existsSync(join(p, ".codex"))) ok = ok && run("enable session-context (Codex)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--codex", "--apply", "--only", "session-context"], log);
+  return { ok, log };
+}
+
+export function newProject(dir, { name, profile = "full", summary } = {}) {
+  const args = [join(ROOT, "scripts", "new-project.mjs"), norm(dir), "--profile", profile];
+  if (name) args.push("--name", name);
+  if (summary) args.push("--summary", summary);
+  const r = spawnSync(process.execPath, args, { encoding: "utf8" });
+  const log = [`${r.stdout || ""}${r.stderr || ""}`.trim()];
+  if (r.status === 0) register(dir);
+  return { ok: r.status === 0, log };
+}

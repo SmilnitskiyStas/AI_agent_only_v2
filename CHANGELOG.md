@@ -8,6 +8,11 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Web UI for managing projects: `agent-system-ui.cmd` / `node scripts/agent-system.mjs ui`. A registry (`~/.agent-system/registry.json`) remembers where the library is installed; the table shows installed vs latest version and status, bulk-updates selected projects, previews the changelog, installs into an existing project, creates a new one and enables the start protocol. CLI twin: `agent-system list|scan|add|upgrade|forget`.
+- Updates respect the project's runtimes (a Codex-only project never gets `.claude/agents`); `validate-config --target claude|codex` checks one runtime.
+
 ## 2.8.0
 
 - Rule `start-protocol`: agents no longer need a reminder to read the docs and delegate. The `session-context` hook injects it at every session start (any branch/worktree; `start_protocol: off` disables), and it syncs into `<!-- start-protocol:start/end -->` blocks of `CLAUDE.md` and `AGENTS.md`.

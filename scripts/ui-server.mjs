@@ -1,0 +1,66 @@
+// Local web UI for the project registry. Binds to 127.0.0.1 only; every API call needs a per-run token
+// and a localhost Host header (blocks other sites and DNS rebinding). Nothing is committed or pushed.
+import { createServer } from "node:http";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { ROOT } from "./lib/core.mjs";
+import * as R from "./lib/registry.mjs";
+
+const PAGE = join(ROOT, "ui", "index.html");
+
+export function startUi({ port = 4777, open = true } = {}) {
+  const token = randomBytes(16).toString("hex");
+  const hostOk = (h) => new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(h || "");
+  const send = (res, code, body, type = "application/json; charset=utf-8") => {
+    res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
+    res.end(typeof body === "string" ? body : JSON.stringify(body));
+  };
+  const readBody = (req) => new Promise((ok) => {
+    let b = "";
+    req.on("data", (c) => { b += c; if (b.length > 1e6) req.destroy(); });
+    req.on("end", () => { try { ok(JSON.parse(b || "{}")); } catch { ok({}); } });
+  });
+  const known = (p) => R.loadRegistry().projects.some((x) => resolve(x.path).toLowerCase() === resolve(p).toLowerCase());
+
+  const server = createServer(async (req, res) => {
+    if (!hostOk(req.headers.host)) return send(res, 403, { error: "bad host" });
+    const url = new URL(req.url, `http://127.0.0.1:${port}`);
+    if (req.method === "GET" && url.pathname === "/") {
+      if (url.searchParams.get("t") !== token) return send(res, 403, "open the link printed by `agent-system ui`", "text/plain; charset=utf-8");
+      return send(res, 200, readFileSync(PAGE, "utf8").replace("__TOKEN__", token), "text/html; charset=utf-8");
+    }
+    if (!url.pathname.startsWith("/api/") || req.headers["x-token"] !== token) return send(res, 403, { error: "forbidden" });
+    try {
+      const b = req.method === "POST" ? await readBody(req) : {};
+      switch (`${req.method} ${url.pathname}`) {
+        case "GET /api/state": return send(res, 200, R.state());
+        case "GET /api/changelog": return send(res, 200, R.changelogFor(url.searchParams.get("path")));
+        case "POST /api/scan": return send(res, 200, { found: R.scan(b.dir, 3).map((p) => ({ path: p, registered: known(p) })) });
+        case "POST /api/register": return send(res, 200, { added: (b.paths || []).filter((p) => R.hasInstall(p)).map((p) => (R.register(p), p)) });
+        case "POST /api/forget": return send(res, 200, { ok: R.forget(b.path) });
+        case "POST /api/install": return send(res, 200, R.install(b.path, { profile: b.profile }));
+        case "POST /api/new": return send(res, 200, R.newProject(b.dir, b));
+        case "POST /api/upgrade": return send(res, 200, { results: (b.paths || []).filter(known).map((p) => R.upgrade(p, { force: !!b.force })) });
+        case "POST /api/protocol": return send(res, 200, known(b.path) ? R.enableStartProtocol(b.path) : { ok: false, log: ["project is not registered"] });
+        default: return send(res, 404, { error: "not found" });
+      }
+    } catch (e) {
+      return send(res, 500, { error: String(e.message || e) });
+    }
+  });
+
+  return new Promise((ok, fail) => {
+    server.on("error", fail);
+    server.listen(port, "127.0.0.1", () => {
+      const link = `http://127.0.0.1:${port}/?t=${token}`;
+      console.log(`agent-system UI: ${link}\n(Ctrl+C щоб зупинити)`);
+      if (open) {
+        const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", link]] : process.platform === "darwin" ? ["open", [link]] : ["xdg-open", [link]];
+        try { spawn(cmd, args, { stdio: "ignore", detached: true }).unref(); } catch { /* the link is printed */ }
+      }
+      ok({ server, link });
+    });
+  });
+}
