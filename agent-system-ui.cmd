@@ -1,2 +1,2 @@
 @echo off
-node "%~dp0scriptsgent-system.mjs" ui %*
+node "%~dp0scripts\agent-system.mjs" ui %*
