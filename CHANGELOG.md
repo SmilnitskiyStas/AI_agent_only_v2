@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.8.0
 
 - Rule `start-protocol`: agents no longer need a reminder to read the docs and delegate. The `session-context` hook injects it at every session start (any branch/worktree; `start_protocol: off` disables), and it syncs into `<!-- start-protocol:start/end -->` blocks of `CLAUDE.md` and `AGENTS.md`.
 - `new-project.mjs` now enables the `session-context` hook (Claude `.claude/settings.json` + Codex `.codex/hooks.json`) and adds the start-protocol blocks. Existing projects: add the markers and run `/update-agents --apply`, then `apply-hook-settings --apply --only session-context` (and `--codex`).
