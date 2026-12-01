@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.10.0
 
 - Tray app for Windows (`tray/install-tray.ps1`): starts with Windows, checks every 6 h for projects behind the library and for a newer library release, notifies, opens the UI on click, and can fast-forward the library (`agent-system self-update`). New CLI: `agent-system check [--json] [--offline]`, `self-update`.
 
