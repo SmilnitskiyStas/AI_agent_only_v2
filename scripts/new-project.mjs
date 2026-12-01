@@ -10,7 +10,8 @@
 // .agent-system/ -> write CLAUDE.md, AGENTS.md (roster + model-budget blocks), .gitignore, an
 // initialised memory bank -> sync (.claude/, .codex/, .agents/skills) -> validate -> first commit
 // -> (--github) `gh repo create ... --push`.
-// Hooks are NOT enabled: they write local logs, which a cloud Project thread never keeps.
+// Only the `session-context` hook is enabled (it writes nothing into the repo): it injects the start protocol
+// and the memory-bank context at every session start, in every branch/worktree. Logging hooks stay off.
 // Publishing happens only with --github.
 import { existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join, resolve, basename } from "node:path";
@@ -61,6 +62,10 @@ ${summary}
 Оркестратор: agent-system v${lib.version} (\`.agent-system/\`, версія — \`.agent-system/.vendor.json\`).
 Оновлення: \`/update-agents\` (Claude Code) або \`node .agent-system/scripts/update-agent-system.mjs\`.
 
+## Старт кожної сесії / гілки
+<!-- start-protocol:start -->
+<!-- start-protocol:end -->
+
 ## Правила роботи
 - Відповідай українською. Малі кроки, один PR = одна задача.
 - Спершу переюзай наявне; мінімум нового коду (правило minimal-change). Модель/effort підвищуй
@@ -80,6 +85,10 @@ ${summary}
 Працюй малими кроками. Віддавай перевагу іменованому агенту з ростера нижче (\`.codex/agents/\`)
 замість generic \`worker\`: модель і effort уже задані. Правила проєкту — \`CLAUDE.md\`.
 
+## Старт кожної сесії / гілки
+<!-- start-protocol:start -->
+<!-- start-protocol:end -->
+
 ## Ростер агентів
 <!-- roster:start -->
 <!-- roster:end -->
@@ -97,6 +106,9 @@ node(sync, "--project", dir, "--profile", profile);
 node(join(dir, ".agent-system/scripts/sync-agents.mjs"), "--project", dir, "--check");
 node(join(dir, ".agent-system/scripts/validate-config.mjs"), "--project", dir);
 node(join(dir, ".agent-system/hooks/scripts/lib/memory-bank.mjs"), "init", "--cwd", dir);
+const applyHooks = join(dir, ".agent-system/scripts/apply-hook-settings.mjs");
+node(applyHooks, "--project", dir, "--apply", "--only", "session-context");
+node(applyHooks, "--project", dir, "--codex", "--apply", "--only", "session-context");
 
 if (flag("no-commit")) {
   console.log(`\n✓ created ${dir} (not committed: --no-commit).`);

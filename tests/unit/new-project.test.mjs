@@ -10,7 +10,7 @@ const SCRIPT = join(ROOT, "scripts/new-project.mjs");
 const node = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: "utf8" });
 const git = (cwd, ...a) => spawnSync("git", a, { cwd, encoding: "utf8" }).stdout.trim();
 
-test("new-project: creates a committed project with the orchestrator, AGENTS.md blocks and no hooks", () => {
+test("new-project: creates a committed project with the orchestrator, start-protocol blocks and only the session-context hook", () => {
   const base = mkdtempSync(join(tmpdir(), "np-"));
   const d = join(base, "demo");
   const r = node(d, "--profile", "backend-service", "--name", "Demo App", "--summary", "Тестовий продукт.");
@@ -24,7 +24,10 @@ test("new-project: creates a committed project with the orchestrator, AGENTS.md 
   assert.ok(!agentsMd.includes("fullstack-developer"), "profile backend-service has no fullstack-developer");
   assert.ok(existsSync(join(d, ".claude/agents/backend-developer.md")) && existsSync(join(d, ".codex/agents/backend-developer.toml")));
   assert.ok(existsSync(join(d, ".ai/memory/activeContext.md")));
-  assert.ok(!existsSync(join(d, ".claude/settings.json")) || !readFileSync(join(d, ".claude/settings.json"), "utf8").includes("hooks"), "hooks are not enabled");
+  const settings = readFileSync(join(d, ".claude/settings.json"), "utf8");
+  assert.ok(settings.includes("session-context") && !settings.includes("agent-run-log"), "only session-context is enabled");
+  assert.ok(readFileSync(join(d, ".codex/hooks.json"), "utf8").includes("session-context"));
+  assert.ok(agentsMd.includes("## Rule: start protocol") && readFileSync(join(d, "CLAUDE.md"), "utf8").includes("## Rule: start protocol"), "start protocol synced into both files");
   assert.equal(git(d, "rev-parse", "--abbrev-ref", "HEAD"), "main");
   assert.equal(git(d, "status", "--porcelain"), "", "everything is committed");
   assert.match(git(d, "log", "--format=%s"), /initial project with agent-system v/);

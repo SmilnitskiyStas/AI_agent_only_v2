@@ -94,6 +94,9 @@ test("session-context shows the version to the user and injects only a filled-in
   const d = tmp();
   const run = (input = {}, env = {}) =>
     spawnSync(process.execPath, [join(ROOT, "hooks/scripts/session-context.mjs")], { input: JSON.stringify({ cwd: d, ...input }), encoding: "utf8", env: { ...process.env, AGENT_SYSTEM_UPDATE_CHECK: "off", ...env } });
+  assert.match(JSON.parse(run().stdout).hookSpecificOutput.additionalContext, /Rule: start protocol/, "start protocol is injected by default");
+  mkdirSync(join(d, ".ai"), { recursive: true });
+  writeFileSync(join(d, ".ai/hooks.config.yaml"), "start_protocol: off\n");
   assert.equal(run().stdout, "", "nothing to say → silent");
   mkdirSync(join(d, ".claude"), { recursive: true });
   writeFileSync(join(d, ".claude/agent-system.json"), JSON.stringify({ agent_system: "9.9.9", runtime: "claude" }));

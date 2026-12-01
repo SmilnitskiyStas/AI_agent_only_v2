@@ -3,7 +3,8 @@
 // 1) tells the USER which agent-system version is active (systemMessage — costs no tokens);
 // 2) gives the MODEL the active context from .ai/memory/activeContext.md (capped).
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readHookInput, allow, loadHooksConfig } from "./lib/hook-io.mjs";
 import { readActiveContext } from "./lib/memory-bank.mjs";
 import { updateDisabled, updateRepo, cachedUpdate, cacheIsStale, refreshInBackground } from "./lib/update-check.mjs";
@@ -27,6 +28,21 @@ function readVersion(cwd) {
   return null;
 }
 
+// The start-protocol rule (workflow/rules/start-protocol.md): found next to the library, in a vendored
+// .agent-system/, or in the library checkout itself. Missing file = no protocol, never an error.
+function readProtocol(cwd) {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const base of [join(here, "..", ".."), join(cwd, ".agent-system"), cwd]) {
+    try {
+      const f = join(base, "workflow", "rules", "start-protocol.md");
+      if (existsSync(f)) return readFileSync(f, "utf8").replace(/\r\n/g, "\n").trim();
+    } catch {
+      // try the next candidate
+    }
+  }
+  return null;
+}
+
 const input = readHookInput();
 try {
   const cwd = input.cwd || process.cwd();
@@ -35,7 +51,8 @@ try {
 
   const v = readVersion(cwd);
   const active = readActiveContext(cwd, MAX_CHARS);
-  if (!v && !active) allow();
+  const protocol = String(cfg.start_protocol || "on").toLowerCase() === "off" ? null : readProtocol(cwd);
+  if (!v && !active && !protocol) allow();
 
   // update notice: read the cache only; a stale cache triggers a detached background refresh.
   // Plugins update through their marketplace, so no check there.
@@ -53,12 +70,9 @@ try {
       (newer ? ` · update ${newer} available → /update-agents` : "") +
       (active ? " · memory bank: active context loaded" : "");
   }
-  if (active) {
-    out.hookSpecificOutput = {
-      hookEventName: "SessionStart",
-      additionalContext: `Project memory bank — active context (.ai/memory/activeContext.md). Treat it as the current state of the work; verify against the code before relying on details:\n\n${active}`,
-    };
-  }
+  const memory = active && `Project memory bank — active context (.ai/memory/activeContext.md). Treat it as the current state of the work; verify against the code before relying on details:\n\n${active}`;
+  const ctx = [protocol, memory].filter(Boolean).join("\n\n");
+  if (ctx) out.hookSpecificOutput = { hookEventName: "SessionStart", additionalContext: ctx };
   process.stdout.write(JSON.stringify(out));
 } catch {
   // never block a session start

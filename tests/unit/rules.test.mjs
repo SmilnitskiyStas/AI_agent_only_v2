@@ -86,3 +86,29 @@ test("CRLF checkouts (Windows autocrlf): a project skill with CRLF syncs, and --
   assert.equal(sync("--check").status, 0, "CRLF generated files are not drift");
   rmSync(d, { recursive: true, force: true });
 });
+
+test("start-protocol: injected by the session-context hook and synced into CLAUDE.md / AGENTS.md blocks", () => {
+  const rule = ruleText("start-protocol");
+  for (const must of ["activeContext.md", "task-intake", "qa-engineer", "model-budget", "do not ask"]) assert.ok(rule.toLowerCase().includes(must.toLowerCase()), must);
+  assert.ok(rule.length < 1600, `rule is ${rule.length} chars — it is injected at every session start`);
+  const hook = spawnSync(process.execPath, [join(ROOT, "hooks/scripts/session-context.mjs")], { input: JSON.stringify({ cwd: ROOT }), encoding: "utf8" });
+  assert.match(JSON.parse(hook.stdout).hookSpecificOutput.additionalContext, /Rule: start protocol/);
+  const d = mkdtempSync(join(tmpdir(), "sp-"));
+  assert.equal(node([join(ROOT, "scripts/vendor-into.mjs"), d]).status, 0);
+  const blocks = "<!-- start-protocol:start -->\nold\n<!-- start-protocol:end -->\n";
+  writeFileSync(join(d, "AGENTS.md"), `# X\n${blocks}`);
+  writeFileSync(join(d, "CLAUDE.md"), `# X\r\n${blocks.replace(/\n/g, "\r\n")}`);
+  const sync = (...a) => node([join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d, ...a]);
+  assert.equal(sync().status, 0);
+  for (const f of ["AGENTS.md", "CLAUDE.md"]) {
+    const md = readFileSync(join(d, f), "utf8");
+    assert.ok(md.includes("## Rule: start protocol") && !/^old\s*$/m.test(md), f);
+  }
+  assert.equal(sync("--check").status, 0);
+  // off switch
+  mkdirSync(join(d, ".ai"), { recursive: true });
+  writeFileSync(join(d, ".ai/hooks.config.yaml"), "start_protocol: off\n");
+  const off = spawnSync(process.execPath, [join(d, ".agent-system/hooks/scripts/session-context.mjs")], { input: JSON.stringify({ cwd: d }), encoding: "utf8" });
+  assert.ok(!off.stdout.includes("start protocol"));
+  rmSync(d, { recursive: true, force: true });
+});

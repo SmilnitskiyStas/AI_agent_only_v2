@@ -9,6 +9,7 @@ import { rewriteRefs } from "../../scripts/lib/refs.mjs";
 import { listSharedSkills } from "../claude/generate-skills.mjs";
 
 export const TARGET_DIR = ".codex/agents";
+const NL = String.fromCharCode(10);
 const GEN_MARK = "# GENERATED — DO NOT EDIT";
 
 const EDIT_CAPS = new Set(["edit", "shell", "run-tests", "git-write"]);
@@ -150,19 +151,19 @@ export function syncCodex({ check, agents, modelMap }) {
     }
   }
 
-  // AGENTS.md model-budget block (rule text from workflow/rules/model-budget.md) — same opt-in markers
-  if (existsSync(agentsMd)) {
-    const cur = readFileSync(agentsMd, "utf8");
-    const mk = "<!-- model-budget:start -->", ek = "<!-- model-budget:end -->";
-    if (cur.includes(mk) && cur.includes(ek)) {
+  // Rule blocks (workflow/rules/<id>.md) between <!-- <id>:start/end --> markers — opt-in per file, in AGENTS.md and CLAUDE.md
+  for (const [file, fileLabel] of [[agentsMd, "AGENTS.md"], [isProjectMode() ? pp("CLAUDE.md") : p("CLAUDE.md"), "CLAUDE.md"]]) {
+    if (!existsSync(file)) continue;
+    for (const id of ["model-budget", "start-protocol"]) {
+      const cur = readFileSync(file, "utf8").replace(/\r\n/g, NL);
+      const mk = `<!-- ${id}:start -->`, ek = `<!-- ${id}:end -->`;
       const from = cur.indexOf(mk), to = cur.indexOf(ek, from);
-      const next = to < 0 ? cur : `${cur.slice(0, from)}${mk}
-${ruleText("model-budget")}
-${cur.slice(to)}`;
+      if (from < 0 || to < 0) continue;
+      const next = `${cur.slice(0, from)}${mk}${NL}${ruleText(id)}${NL}${cur.slice(to)}`;
       if (next !== cur) {
         drift++;
-        changes.push("update AGENTS.md model-budget block");
-        if (!check) writeFileSync(agentsMd, next);
+        changes.push(`update ${fileLabel} ${id} block`);
+        if (!check) writeFileSync(file, next);
       }
     }
   }

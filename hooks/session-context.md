@@ -38,6 +38,7 @@ Nothing is output when there is neither a version stamp nor an active context.
 
 ## Config (`.ai/hooks.config.yaml`)
 
+- `start_protocol: off` — do not inject the start-protocol rule (`workflow/rules/start-protocol.md`); the banner and active context stay.
 - `session_context: off` — disable the banner, the update notice and the injection.
 - `update_check: off` — disable only the update check (env `AGENT_SYSTEM_UPDATE_CHECK=off` does the same).
 - `update_repo: <git url>` — where to look for releases (default: the AI_agent_only_v2 GitHub repo; env `AGENT_SYSTEM_UPDATE_URL`).
