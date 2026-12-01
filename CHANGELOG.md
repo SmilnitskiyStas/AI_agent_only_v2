@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.11.1
 
 - Desktop app: the tray icon is the app logo with a status badge in the top-right corner (green = all good, amber = needs attention, grey = check failed).
 
