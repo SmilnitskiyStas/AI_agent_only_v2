@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.11.0
 
 - Desktop app on Electron (`app/`): own window (the project table), tray icon, autostart with Windows, notifications about outdated projects and new releases, "update library" button; NSIS installer via `cd app && npm run dist`. Replaces the PowerShell tray script. `/api/check` and `/api/self-update` run in a child process so the window never freezes.
 
