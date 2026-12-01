@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Fix: `agent-system-ui.cmd` pointed to a corrupted script path.
+
 ## 2.9.0
 
 - Web UI for managing projects: `agent-system-ui.cmd` / `node scripts/agent-system.mjs ui`. A registry (`~/.agent-system/registry.json`) remembers where the library is installed; the table shows installed vs latest version and status, bulk-updates selected projects, previews the changelog, installs into an existing project, creates a new one and enables the start protocol. CLI twin: `agent-system list|scan|add|upgrade|forget`.
