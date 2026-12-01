@@ -36,6 +36,8 @@ export function startUi({ port = 4777, open = true } = {}) {
       const b = req.method === "POST" ? await readBody(req) : {};
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/state": return send(res, 200, R.state());
+        case "GET /api/check": return send(res, 200, R.check());
+        case "POST /api/self-update": return send(res, 200, R.selfUpdate());
         case "GET /api/changelog": return send(res, 200, R.changelogFor(url.searchParams.get("path")));
         case "POST /api/scan": return send(res, 200, { found: R.scan(b.dir, 3).map((p) => ({ path: p, registered: known(p) })) });
         case "POST /api/register": return send(res, 200, { added: (b.paths || []).filter((p) => R.hasInstall(p)).map((p) => (R.register(p), p)) });

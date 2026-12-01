@@ -5,6 +5,8 @@
 //   agent-system scan <dir>                       find installed projects under <dir> and register them
 //   agent-system add <dir>                        install into an existing project and register it
 //   agent-system upgrade [<dir>...|--all] [--force]   update projects to this library's version (never commits)
+//   agent-system check [--json] [--offline]       outdated projects + newer library release (used by the tray app)
+//   agent-system self-update                      fast-forward the library checkout to the latest release
 //   agent-system forget <dir>                     remove from the registry (files untouched)
 import { resolve } from "node:path";
 import * as R from "./lib/registry.mjs";
@@ -51,6 +53,18 @@ switch (cmd) {
       if (!r.ok) bad++;
     }
     process.exit(bad ? 1 : 0);
+    break;
+  }
+  case "check": {
+    const c = R.check({ remote: !flag("offline") });
+    if (flag("json")) console.log(JSON.stringify(c));
+    else console.log(`library ${c.library}${c.appUpdate ? ` → ${c.latestRemote} available (agent-system self-update)` : ""} · outdated projects: ${c.outdated.length}/${c.total}${c.outdated.map((p) => `\n  ${p.name} ${p.version}`).join("")}`);
+    break;
+  }
+  case "self-update": {
+    const r = R.selfUpdate();
+    console.log(r.log.join("\n"));
+    process.exit(r.ok ? 0 : 1);
     break;
   }
   case "forget": {

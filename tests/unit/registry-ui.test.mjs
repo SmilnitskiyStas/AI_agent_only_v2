@@ -85,3 +85,23 @@ test("upgrade of a Codex-only project regenerates only .codex and never creates 
   rmSync(home, { recursive: true, force: true });
   rmSync(base, { recursive: true, force: true });
 });
+
+test("check --json reports outdated projects without touching the network when --offline", () => {
+  const home = mkdtempSync(join(tmpdir(), "reg-home3-"));
+  const base = mkdtempSync(join(tmpdir(), "reg-proj3-"));
+  const env = { AGENT_SYSTEM_HOME: home };
+  const proj = join(base, "p");
+  mkdirSync(proj);
+  assert.equal(node([join(ROOT, "scripts/vendor-into.mjs"), proj]).status, 0);
+  const cli = (...a) => node([join(ROOT, "scripts/agent-system.mjs"), ...a], env);
+  cli("scan", base);
+  let c = JSON.parse(cli("check", "--json", "--offline").stdout);
+  assert.equal(c.total, 1);
+  assert.equal(c.outdated.length, 0);
+  assert.equal(c.appUpdate, false);
+  writeFileSync(join(proj, ".agent-system/VERSION"), "1.0.0\n");
+  c = JSON.parse(cli("check", "--json", "--offline").stdout);
+  assert.deepEqual(c.outdated.map((p) => p.version), ["1.0.0"]);
+  rmSync(home, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true });
+});

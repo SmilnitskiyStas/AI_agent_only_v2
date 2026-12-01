@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { ROOT } from "./core.mjs";
-import { libraryInfo, compareSemver } from "./version.mjs";
+import { libraryInfo, compareSemver, latestRemoteVersion, REPO_URL } from "./version.mjs";
 import { GENERATED_PATHS, changelogBetween } from "../update-agent-system.mjs";
 
 export const registryFile = () => join(process.env.AGENT_SYSTEM_HOME || join(homedir(), ".agent-system"), "registry.json");
@@ -190,4 +190,30 @@ export function newProject(dir, { name, profile = "full", summary } = {}) {
   const log = [`${r.stdout || ""}${r.stderr || ""}`.trim()];
   if (r.status === 0) register(dir);
   return { ok: r.status === 0, log };
+}
+
+// What the tray app / UI banner needs: outdated projects and whether a newer library release exists.
+export function check({ remote = true } = {}) {
+  const lib = libraryInfo().version;
+  const latestRemote = remote ? latestRemoteVersion() : null;
+  const projects = loadRegistry().projects.map((r) => inspect(r.path, lib));
+  return {
+    library: lib,
+    latestRemote,
+    appUpdate: !!latestRemote && compareSemver(latestRemote, lib) > 0,
+    total: projects.length,
+    outdated: projects.filter((p) => p.status === "outdated").map((p) => ({ name: p.name, path: p.path, version: p.version })),
+  };
+}
+
+// Update the library checkout itself (fast-forward only, clean tree only). Projects then show as outdated.
+export function selfUpdate() {
+  const log = [];
+  const g = (...a) => { const r = spawnSync("git", a, { cwd: ROOT, encoding: "utf8" }); log.push(`$ git ${a.join(" ")}
+${(r.stdout || "") + (r.stderr || "")}`.trim()); return r; };
+  if (g("rev-parse", "--is-inside-work-tree").status !== 0) return { ok: false, log: [...log, "the library is not a git checkout"] };
+  if (g("status", "--porcelain").stdout.trim()) return { ok: false, log: [...log, "the library folder has uncommitted changes — commit or stash them first"] };
+  const before = libraryInfo().version;
+  const r = g("pull", "--ff-only", REPO_URL, "main");
+  return { ok: r.status === 0, from: before, to: libraryInfo().version, log };
 }
