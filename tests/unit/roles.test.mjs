@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadRoles, resolveRoles, parseRoleIds } from "../../scripts/lib/roles.mjs";
+import { loadRoles, resolveRoles, parseRoleIds, parsePresets } from "../../scripts/lib/roles.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const node = (args, env = {}) => spawnSync(process.execPath, args, { encoding: "utf8", env: { ...process.env, ...env } });
@@ -22,6 +22,14 @@ test("loadRoles / resolveRoles: base + chosen, sorted, unique; unknown role erro
   assert.deepEqual(resolveRoles(["developer", "mobile"]), resolveRoles(["mobile", "developer"]));
   assert.throws(() => resolveRoles(["nope"]), /unknown role\(s\): nope/);
   assert.deepEqual(parseRoleIds("a, b\nc none"), ["a", "b", "c"]);
+  assert.deepEqual(resolveRoles(["base"]), [...d.base].sort());
+});
+
+test("presets: one-click role sets, `all` expands, unknown role id errors", () => {
+  const d = loadRoles();
+  assert.deepEqual(d.presets.map((p) => p.roles), [["developer"], ["mobile"], ["developer", "designer"], ["marketer", "seo"], d.roles.map((r) => r.id), []]);
+  assert.ok(d.presets.every((p) => p.title));
+  assert.throws(() => parsePresets({ x: { roles: ["wizard"] } }, ["seo"]), /preset "x" lists unknown role\(s\): wizard/);
 });
 
 test("sync --roles: only base + role agents for BOTH runtimes; remembered; dropping a role deletes stale files", () => {
@@ -56,6 +64,11 @@ test("sync --roles: only base + role agents for BOTH runtimes; remembered; dropp
     assert.equal(sync(proj, "--profile", "full").status, 0);
     assert.ok(!existsSync(join(proj, ".ai/agent-roles")));
     assert.ok(agentsIn(proj, ".claude").length > want.length);
+    // --roles base = only the base set, and it is remembered
+    assert.equal(sync(proj, "--roles", "base").status, 0);
+    assert.deepEqual(agentsIn(proj, ".claude"), resolveRoles([]));
+    assert.equal(sync(proj).status, 0);
+    assert.deepEqual(agentsIn(proj, ".claude"), resolveRoles([]));
     // --roles none clears; roles take precedence over a remembered profile
     assert.equal(sync(proj, "--roles", "designer").status, 0);
     assert.equal(agentsIn(proj, ".claude").includes("ui-ux-designer"), true);

@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { ROOT } from "./core.mjs";
+import { ROOT, loadAgents } from "./core.mjs";
 import { vendorInto } from "./vendor.mjs";
 import { loadRoles, resolveRoles, projectRoles } from "./roles.mjs";
 import { libraryInfo, compareSemver, latestRemoteVersion, REPO_URL } from "./version.mjs";
@@ -126,7 +126,20 @@ export function inspect(path, latest = libraryInfo().version) {
   return o;
 }
 
-export const rolesCatalog = () => loadRoles();
+// Roles + presets + what each library agent brings, read from the same sources sync-agents uses.
+export function rolesCatalog() {
+  const agents = {};
+  for (const { data: d } of loadAgents().agents) {
+    agents[d.id] = {
+      description: d.summary,
+      skills: [...new Set([...(d.skills || []), ...(d.preload_skills || [])])],
+      model: d.default_model_tier,
+      ...(d.runtime_hints?.effort && { effort: d.runtime_hints.effort }),
+      ...(d.handoff_targets?.length && { handoffs: d.handoff_targets }),
+    };
+  }
+  return { ...loadRoles(), agents };
+}
 
 // Validates a roles param (array of ids). Returns the cleaned array; throws on unknown ids.
 function checkRoles(roles) {

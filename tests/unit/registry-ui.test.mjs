@@ -459,6 +459,10 @@ test("roles: GET /api/roles, install with roles, roles job (drop a role removes 
     const cat = await (await t.api("GET", "/api/roles")).json();
     assert.equal(cat.base.length, 7);
     assert.ok(cat.roles.some((r) => r.id === "developer" && r.title && Array.isArray(r.agents)));
+    assert.deepEqual(cat.presets.find((p) => p.id === "product").roles, ["developer", "designer"]);
+    for (const id of [...cat.base, ...cat.roles.flatMap((r) => r.agents)]) assert.ok(cat.agents[id]?.description && Array.isArray(cat.agents[id].skills), id);
+    assert.equal(cat.agents["project-architect"].effort, "medium");
+    assert.ok(cat.agents["context-manager"].handoffs.includes("project-manager"));
 
     const proj = join(t.base, "rp");
     mkdirSync(proj);

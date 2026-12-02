@@ -67,7 +67,10 @@
   .roles details { margin:2px 0 0; } .roles summary { cursor:pointer; color:var(--acc); font-size:12px; }
   .agents { display:grid; grid-auto-flow:column; grid-auto-columns:max-content; justify-content:start; gap:2px 28px; margin:4px 0 4px; padding:0 0 0 18px; overflow-x:auto; font-size:13px; }
   .roles > .opt { border-top:1px solid var(--line); padding-top:8px; margin:8px 0; }
-  .roles > div > button { margin:8px 8px 0 0; }
+  .presets { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  button[aria-pressed="true"] { background:color-mix(in srgb, var(--acc) 55%, var(--card)); box-shadow:inset 0 0 0 2px var(--acc); font-weight:700; }
+  .agents.catalog { grid-auto-columns:300px; gap:12px 28px; }
+  .catalog .mut { word-break:normal; overflow-wrap:anywhere; }
   .rtotal { font-weight:600; margin-top:6px; }
   code { font:12px ui-monospace,Consolas,monospace; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; }
 </style>
@@ -174,28 +177,65 @@ function protoCell(p) {
 }
 
 // ---- Ролі ----
-let ROLES = null; // {base:[], roles:[{id,title,description,agents}]}; null = /api/roles недоступний
+let ROLES = null; // {base:[], roles:[{id,title,description,agents}], presets:[{id,title,roles}], agents:{id:{description,skills,model,effort?,handoffs?}}}; null = /api/roles недоступний
 const agentWord = (n) => (n % 10 === 1 && n % 100 !== 11) ? "агент" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? "агенти" : "агентів";
 async function loadRoles() { try { ROLES = await api("/api/roles"); } catch { ROLES = null; } }
 // список агентів: не більше 5 у стовпчику, наступні стовпчики — праворуч
-const agentList = (ids) => el("ul", { className: "agents", style: `grid-template-rows:repeat(${Math.max(1, Math.min(5, ids.length))}, auto)` }, ids.map((a) => el("li", {}, a)));
+const agentList = (ids, item = (a) => a, cls = "") => el("ul", { className: `agents ${cls}`, style: `grid-template-rows:repeat(${Math.max(1, Math.min(5, ids.length))}, auto)` }, ids.map((a) => el("li", {}, item(a))));
+const skillName = (s) => s.split("/").pop();
+// методичні навички applyProfile додає завжди, незалежно від ролей
+const isMethodSkill = (s) => s.startsWith("workflow/") || s.startsWith("shared/");
+const unique = (list) => [...new Set(list)].sort();
+// у файлі проєкту «лише базовий набір» записується як роль "base" (порожній список означав би «без ролей»)
+const rosterOf = (ids) => (ids.length ? ids : ["base"]);
+function agentCard(id) {
+  const a = ROLES.agents[id];
+  const line = (text) => el("div", { className: "mut" }, text);
+  return [el("strong", {}, id), el("div", { lang: "en" }, a.description),
+    line("Навички: " + (a.skills.length ? a.skills.map(skillName).join(", ") : "немає")),
+    line(`Рівень моделі: ${a.model}` + (a.effort ? ` · effort: ${a.effort}` : "")),
+    a.handoffs ? line("Передає роботу: " + a.handoffs.join(", ")) : ""];
+}
+function rolesCatalogView() {
+  if (!ROLES) return el("div", { className: "mut" }, "Каталог ролей недоступний.");
+  const group = (title, ids, hint) => el("details", { className: "roles" },
+    el("summary", {}, el("strong", {}, `${title} · ${ids.length} ${agentWord(ids.length)}`)),
+    hint ? el("div", { className: "mut" }, hint) : "", agentList(ids, agentCard, "catalog"));
+  const all = Object.keys(ROLES.agents).sort();
+  const used = new Set([...ROLES.base, ...ROLES.roles.flatMap((r) => r.agents)]);
+  const loose = all.filter((id) => !used.has(id));
+  return el("div", {},
+    group("Базовий набір", ROLES.base, "Встановлюється завжди."),
+    ROLES.roles.map((r) => group(r.title, r.agents, r.description)),
+    loose.length ? group("Агенти без ролі", loose) : group("Усі агенти", all));
+}
 // initial: масив id ролей або null (= усі). Повертає { node, get() -> id[] }.
 function rolePicker(prefix, initial, open = false) {
   if (!ROLES) return { node: el("div", { className: "mut" }, "Список ролей недоступний — буде використано повний набір (профіль full)."), get: () => undefined };
-  const chosen = new Set(initial || ROLES.roles.map((r) => r.id));
+  const chosen = new Set(ROLES.roles.map((r) => r.id).filter((id) => !initial || initial.includes(id)));
   const total = el("div", { className: "rtotal", role: "status", "aria-live": "polite" });
-  const boxes = [];
+  const boxes = [], presets = [];
+  const preview = el("div");
   const update = () => {
     const ids = new Set(ROLES.base);
     ROLES.roles.forEach((r) => { if (chosen.has(r.id)) r.agents.forEach((a) => ids.add(a)); });
     total.textContent = `Буде встановлено: ${ids.size} ${agentWord(ids.size)}` + (chosen.size ? ` (ролей: ${chosen.size})` : " — лише базовий набір");
+    presets.forEach(([b, roles]) => b.setAttribute("aria-pressed", String(roles.length === chosen.size && roles.every((id) => chosen.has(id)))));
+    const skills = unique([...ids].flatMap((a) => ROLES.agents[a].skills).filter((s) => !isMethodSkill(s)).map(skillName));
+    preview.replaceChildren(el("div", { className: "mut" }, `Агенти (${ids.size}):`), agentList(unique(ids)),
+      el("div", { className: "mut" }, `Навички агентів (${skills.length}):`), skills.length ? agentList(skills) : el("div", { className: "mut" }, "немає"),
+      el("div", { className: "mut" }, "Методичні навички (workflow/, shared/) додаються завжди."));
   };
   const fs = el("details", { className: "roles", open }, el("summary", {}, el("strong", {}, "Ролі агентів"), total));
   fs.append(el("div", { className: "mut" }, "Базовий набір (завжди):"), agentList(ROLES.base));
-  const setAll = (on) => { boxes.forEach((b) => { b.checked = on; on ? chosen.add(b.value) : chosen.delete(b.value); }); update(); };
-  const all = el("button", { type: "button", textContent: "Усі ролі" }); all.onclick = () => setAll(true);
-  const none = el("button", { type: "button", textContent: "Жодної (лише базовий набір)" }); none.onclick = () => setAll(false);
-  fs.append(el("div", {}, all, none));
+  for (const p of ROLES.presets) {
+    const b = el("button", { type: "button", textContent: p.title });
+    b.onclick = () => { boxes.forEach((x) => { x.checked = p.roles.includes(x.value); x.checked ? chosen.add(x.value) : chosen.delete(x.value); }); update(); };
+    presets.push([b, p.roles]);
+  }
+  const row = el("div", { className: "presets", role: "group" }, presets.map(([b]) => b));
+  row.setAttribute("aria-label", "Готові набори ролей");
+  fs.append(row);
   for (const r of ROLES.roles) {
     const id = `${prefix}-${r.id}`;
     const cb = el("input", { type: "checkbox", id, value: r.id, checked: chosen.has(r.id) });
@@ -205,14 +245,15 @@ function rolePicker(prefix, initial, open = false) {
       el("label", { htmlFor: id, style: "margin:0;color:inherit;font-size:inherit" }, `${r.title} · ${r.agents.length} ${agentWord(r.agents.length)}`, r.description ? el("span", { className: "mut" }, r.description) : ""),
       el("details", {}, el("summary", {}, "агенти"), agentList(r.agents)))));
   }
+  fs.append(el("details", {}, el("summary", {}, "Що буде встановлено"), preview));
   update();
   return { node: fs, get: () => ROLES.roles.map((r) => r.id).filter((id) => chosen.has(id)) };
 }
 function rolesSummary(p) {
   if (!ROLES) return "";
   if (!p.roles) return p.profile && p.profile !== "full" ? `Профіль: ${p.profile}` : "Ролі: усі";
-  if (!p.roles.length) return "Ролі: лише базовий набір";
-  const t = p.roles.map((id) => (ROLES.roles.find((r) => r.id === id) || { title: id }).title);
+  const t = p.roles.filter((id) => id !== "base").map((id) => (ROLES.roles.find((r) => r.id === id) || { title: id }).title);
+  if (!t.length) return "Ролі: лише базовий набір";
   return "Ролі: " + (t.length > 3 ? `${t.slice(0, 3).join(", ")} +${t.length - 3}` : t.join(", "));
 }
 let addPick, newPick, rolePick, rolesFor = null;
@@ -233,7 +274,7 @@ $("rolesSave").onclick = async () => {
   if (!rolesFor || !ROLES) return;
   const p = rolesFor, ids = rolePick.get();
   const shown = ids.length ? ids.map((id) => ROLES.roles.find((r) => r.id === id).title).join(", ") : "лише базовий набір";
-  await action(`Змінити ролі в ${p.name} на: ${shown}?\nНабір агентів у проєкті буде синхронізовано (файли оновляться в робочому дереві, без коміту й публікації).`, "/api/roles", { path: p.path, roles: ids });
+  await action(`Змінити ролі в ${p.name} на: ${shown}?\nНабір агентів у проєкті буде синхронізовано (файли оновляться в робочому дереві, без коміту й публікації).`, "/api/roles", { path: p.path, roles: rosterOf(ids) });
   if (!busy) { $("rolesP").classList.add("hide"); rolesFor = null; }
 };
 
@@ -431,7 +472,7 @@ $("scanGo").onclick = async () => {
 $("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), ...pickBody(addPick) });
 $("newGo").onclick = () => action(`Створити новий проєкт у ${$("newDir").value}?`, "/api/new", { dir: $("newDir").value.trim(), name: $("newName").value.trim() || undefined, ...pickBody(newPick) });
 // roles має пріоритет над profile; якщо /api/roles недоступний — лишається профіль full
-const pickBody = (pk) => { const r = pk && pk.get(); return r ? { roles: r } : { profile: "full" }; };
+const pickBody = (pk) => { const r = pk && pk.get(); return r ? { roles: rosterOf(r) } : { profile: "full" }; };
 async function checkApp() {
   try {
     const c = await api("/api/check");
@@ -474,6 +515,8 @@ function renderSettings() {
   card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (режим розробки)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ Є нова збірка застосунку v${d.app.latest} — потрібен новий інсталятор (скажіть Claude зібрати)`) : (d.app.latest ? el("div", { className: "mut" }, `остання збірка в репозиторії: v${d.app.latest}`) : ""))],
     ["Бібліотека", el("span", {}, `v${L.version}${L.commit ? " @ " + L.commit.slice(0, 7) : ""}`, el("div", { className: "mut" }, L.root))]]));
   card("Ролі агентів", el("div", {}, "Роль — це набір спеціалізованих агентів (наприклад, розробник чи SEO). Базовий набір агентів встановлюється завжди, ролі додаються поверх нього."),
+    el("div", {}, "Усі ці агенти працюють як підагенти: їх викликає головна сесія."),
+    rolesCatalogView(),
     el("div", { className: "mut", style: "word-break:normal;margin-top:6px" }, "Ролі обираються для кожного проєкту окремо: під час встановлення чи створення проєкту, або пізніше — пунктом «Ролі» в меню «Дії» проєкту. Глобальних налаштувань ролей немає."));
   const c = d.plugins.claude, o = d.plugins.orchestrator;
   const en = (v) => v === true ? ["current", "увімкнено"] : v === false ? ["outdated", "вимкнено"] : ["", "невідомо"];

@@ -1,5 +1,7 @@
 # Roles: a human-friendly way to pick which library agents a project gets.
 # base = always installed; a project chooses zero or more roles on top (remembered in <project>/.ai/agent-roles).
+# presets = one-click role sets in the UI; `all` = every role, [] = only the base set.
+# `--roles base` selects the base set alone (`--roles none` clears the choice, i.e. back to the profile).
 base:
   - task-intake
   - project-researcher
@@ -50,3 +52,23 @@ roles:
     agents:
       - seo-specialist
       - copywriter
+
+presets:
+  developer:
+    title: "Розробник"
+    roles: [developer]
+  mobile:
+    title: "Мобільна розробка"
+    roles: [mobile]
+  product:
+    title: "Продуктова команда"
+    roles: [developer, designer]
+  marketing:
+    title: "Маркетинг і SEO"
+    roles: [marketer, seo]
+  all:
+    title: "Усі ролі"
+    roles: [all]
+  base-only:
+    title: "Лише базовий набір"
+    roles: []
