@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { ROOT } from "./core.mjs";
 import { libraryInfo } from "./version.mjs";
 
-const DIRS = ["agents", "skills", "workflow", "schemas", "templates", "adapters", "scripts", "profiles", "hooks"];
+const DIRS = ["agents", "skills", "workflow", "schemas", "templates", "adapters", "scripts", "profiles", "roles", "hooks"];
 const FILES = ["VERSION", "CHANGELOG.md", "MIGRATION.md", "AGENTS.template.md", "CLAUDE.template.md"];
 
 const sha = () => { try { return execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT }).toString().trim(); } catch { return "unknown"; } };

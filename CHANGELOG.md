@@ -10,6 +10,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
+- Roles: pick agents by role instead of a profile. `roles/roles.yaml` (base + developer / mobile / designer / marketer / seo), `sync-agents --roles a,b` (remembered in `.ai/agent-roles`, wins over `.ai/agent-profile`; `--roles none` clears; an explicit `--profile` drops them), `new-project --roles`, API `GET /api/roles`, `roles` on install/new, job kind `roles`, and `roles`/`profile` in each project of `/api/state`. Dropping a role removes the stale generated agent files for Claude and Codex; upgrades keep the roles.
 - App: the event log (Журнал) can be collapsed/expanded with a button; the choice is remembered.
 - App: live progress for install / update / new project / enable protocol / commit — a progress bar, the current action (e.g. "removing old orchestrator files", "installing new files — 120 з 205") and a per-project step list. Background jobs API `POST /api/jobs`, `GET /api/jobs/<id>`; the copy logic moved to `scripts/lib/vendor.mjs` (vendor-into CLI unchanged).
 - Fix: `commitGenerated` and the git detection work in a repository with no commits yet.

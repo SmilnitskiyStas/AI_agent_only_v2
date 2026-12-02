@@ -4,6 +4,7 @@ import { join, dirname, basename, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter, parseYaml } from "./yaml.mjs";
 import { validate } from "./jsonschema.mjs";
+import { parseRoleIds, resolveRoles, projectRoles } from "./roles.mjs";
 
 // The library root — where agents/ skills/ workflow/ schemas/ templates/ live.
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -278,13 +279,24 @@ export function loadProfile(name) {
   return parseYaml(readFileSync(file, 'utf8'));
 }
 
+// Roles chosen for this run: `--roles a,b` (empty/"none" = no roles) wins; else the project's remembered
+// .ai/agent-roles — unless an explicit --profile is given (that replaces the roles). null = no roles.
+export function activeRoles() {
+  const i = process.argv.indexOf('--roles');
+  if (i !== -1) return parseRoleIds(process.argv[i + 1] || '').length ? parseRoleIds(process.argv[i + 1]) : null;
+  if (process.argv.includes('--profile')) return null;
+  return projectRoles(projectRoot());
+}
+
 // Returns { agents, skillFilter } — skillFilter is null (all skills) or a predicate on skill id/slug.
 export function applyProfile(agents) {
-  const name = profileName();
+  const roles = activeRoles();
+  const name = roles ? 'roles:' + roles.join(',') : profileName();
   if (!name) return { agents, skillFilter: null, name: null };
-  const prof = loadProfile(name);
+  const prof = roles ? { include: resolveRoles(roles) } : loadProfile(name);
   const inc = prof.include === 'all' ? null : new Set(prof.include || []);
-  const missing = inc ? [...inc].filter((id) => !agents.some((a) => a.data.id === id)) : [];
+  // role agents are already validated by resolveRoles; one absent here was excluded by the project overlay on purpose
+  const missing = inc && !roles ? [...inc].filter((id) => !agents.some((a) => a.data.id === id)) : [];
   if (missing.length) throw new Error('profile "' + name + '" lists unknown agent(s): ' + missing.join(', '));
   // project-owned (local) agents are never filtered out by a library roster profile
   const kept = inc ? agents.filter((a) => inc.has(a.data.id) || a.local) : agents;

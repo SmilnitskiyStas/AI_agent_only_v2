@@ -1,0 +1,52 @@
+# Roles: a human-friendly way to pick which library agents a project gets.
+# base = always installed; a project chooses zero or more roles on top (remembered in <project>/.ai/agent-roles).
+base:
+  - task-intake
+  - project-researcher
+  - context-manager
+  - project-manager
+  - requirements-analyst
+  - review-orchestrator
+  - documentation-writer
+
+roles:
+  developer:
+    title: "Розробник (веб/бекенд)"
+    description: "Фронтенд, бекенд, fullstack, БД, DevOps, QA, безпека та архітектура."
+    agents:
+      - frontend-developer
+      - backend-developer
+      - fullstack-developer
+      - database-engineer
+      - devops-engineer
+      - qa-engineer
+      - security-reviewer
+      - project-architect
+      - integration-steward
+  mobile:
+    title: "Мобільний розробник"
+    description: "Мобільні застосунки, тестування, безпека та архітектура."
+    agents:
+      - mobile-developer
+      - qa-engineer
+      - security-reviewer
+      - project-architect
+  designer:
+    title: "Дизайнер / UX"
+    description: "Продуктовий дизайн, UI/UX та доступність."
+    agents:
+      - product-designer
+      - ui-ux-designer
+      - accessibility-specialist
+  marketer:
+    title: "Маркетолог"
+    description: "Тексти та оптимізація конверсії."
+    agents:
+      - copywriter
+      - cro-specialist
+  seo:
+    title: "SEO-аналітик"
+    description: "SEO-аналітика та контент."
+    agents:
+      - seo-specialist
+      - copywriter

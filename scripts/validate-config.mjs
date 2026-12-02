@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { loadAgents, loadHookDefs, loadModelMap, knownSkillIds, ruleText, p, projectRoot, isProjectMode } from "./lib/core.mjs";
+import { loadRoles, resolveRoles, projectRoles } from "./lib/roles.mjs";
 
 const errors = [];
 const warnings = [];
@@ -69,7 +70,14 @@ for (const runtime of ["claude", "codex"]) {
 const { defs: hooks, problems: hookProblems } = loadHookDefs();
 errors.push(...hookProblems);
 
-// 8. adapter drift
+// 7a. roles catalog resolves, and the project's remembered roles (if any) are known
+try {
+  const cat = loadRoles();
+  const mine = isProjectMode() ? projectRoles(projectRoot()) : null;
+  if (mine) resolveRoles(mine, cat);
+} catch (e) { errors.push(`roles: ${e.message}`); }
+
+// 8. adapter drift (sync --check reads the remembered .ai/agent-roles, so it agrees with sync)
 try {
   const syncArgs = [p("scripts/sync-agents.mjs"), "--check"];
   if (isProjectMode()) syncArgs.push("--project", projectRoot());

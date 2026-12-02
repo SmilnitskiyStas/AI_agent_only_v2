@@ -451,3 +451,114 @@ test("commitGenerated works in a repository that has no commits yet (and refuses
   rmSync(home, { recursive: true, force: true });
   rmSync(base, { recursive: true, force: true });
 });
+
+// ---- roles ----
+test("roles: GET /api/roles, install with roles, roles job (drop a role removes files), upgrade keeps roles, invalid refused", async () => {
+  const t = await jobEnv("roles1");
+  try {
+    const cat = await (await t.api("GET", "/api/roles")).json();
+    assert.equal(cat.base.length, 7);
+    assert.ok(cat.roles.some((r) => r.id === "developer" && r.title && Array.isArray(r.agents)));
+
+    const proj = join(t.base, "rp");
+    mkdirSync(proj);
+    spawnSync("git", ["init", "-q", "-b", "main"], { cwd: proj });
+    // install with roles takes precedence over the profile
+    const inst = await (await t.api("POST", "/api/install", { path: proj, profile: "full", roles: ["marketer", "seo"] })).json();
+    assert.ok(inst.ok, JSON.stringify(inst.log));
+    assert.ok(existsSync(join(proj, ".claude/agents/seo-specialist.md")));
+    assert.ok(!existsSync(join(proj, ".claude/agents/backend-developer.md")));
+    const st1 = t.R.inspect(proj);
+    assert.deepEqual(st1.roles, ["marketer", "seo"]);
+    assert.equal((await (await t.api("GET", "/api/state")).json()).projects[0].roles.join(), "marketer,seo");
+    assert.equal((await (await t.api("POST", "/api/install", { path: proj, roles: ["wizard"] })).json()).ok, false);
+
+    // invalid roles / unregistered project are refused
+    assert.equal((await t.api("POST", "/api/jobs", { kind: "roles", path: proj, roles: ["wizard"] })).status, 400);
+    assert.equal((await t.api("POST", "/api/jobs", { kind: "roles", path: join(t.base, "stranger"), roles: ["seo"] })).status, 400, "not registered");
+
+    // drop seo
+    const r = await t.api("POST", "/api/jobs", { kind: "roles", path: proj, roles: ["marketer"] });
+    assert.equal(r.status, 200);
+    const job = (await t.poll((await r.json()).jobId)).pop();
+    assert.equal(job.status, "done", JSON.stringify(job.log));
+    assert.deepEqual(job.steps.map((s) => s.label), ["Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"]);
+    assert.ok(job.steps.every((s) => s.status === "done"));
+    assert.match(job.steps[1].detail, /^\d+ файлів$/);
+    assert.ok(!existsSync(join(proj, ".claude/agents/seo-specialist.md")));
+    assert.ok(!existsSync(join(proj, ".codex/agents/seo-specialist.toml")));
+    assert.deepEqual(t.R.inspect(proj).roles, ["marketer"]);
+
+    // an upgrade re-syncs but keeps the roles
+    const up = t.R.upgrade(proj, { force: true });
+    assert.ok(up.ok, JSON.stringify(up.log));
+    assert.ok(!existsSync(join(proj, ".claude/agents/seo-specialist.md")));
+    assert.ok(existsSync(join(proj, ".claude/agents/copywriter.md")));
+    assert.deepEqual(t.R.inspect(proj).roles, ["marketer"]);
+
+    // clearing roles brings every agent back; with autoCommit the roles file is committed with the agents
+    const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj, encoding: "utf8" });
+    git("add", "-A"); git("commit", "-q", "-m", "base");
+    t.R.saveSettings({ autoCommit: "auto" });
+    const r2 = await t.api("POST", "/api/jobs", { kind: "roles", path: proj, roles: [] });
+    const cleared = (await t.poll((await r2.json()).jobId)).pop();
+    assert.equal(cleared.status, "done", JSON.stringify(cleared.log));
+    assert.equal(cleared.steps.length, 4);
+    assert.equal(t.R.inspect(proj).roles, null);
+    assert.ok(existsSync(join(proj, ".claude/agents/backend-developer.md")));
+    assert.equal(git("status", "--porcelain", "--", ".ai/agent-roles", ".claude/agents", ".codex/agents").stdout.trim(), "");
+  } finally { t.done(); }
+});
+
+test("roles file counts as dirty and is committed with the generated files (untracked, modified, deleted); ignored or user files are left alone", async () => {
+  const home = mkdtempSync(join(tmpdir(), "roles-commit-home-"));
+  const proj = mkdtempSync(join(tmpdir(), "roles-commit-proj-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj, encoding: "utf8" });
+  const rolesFile = join(proj, ".ai/agent-roles");
+  const inHead = () => git("ls-tree", "--name-only", "HEAD", ".ai/agent-roles").stdout.trim() !== "";
+  try {
+    git("init", "-q", "-b", "main");
+    assert.ok(R.install(proj, { roles: ["seo"] }).ok);
+    git("add", "--", ".agent-system", ".claude", ".codex");
+    git("commit", "-q", "-m", "generated only");
+    writeFileSync(join(proj, ".ai/mine.txt"), "x\n");
+
+    // untracked
+    assert.equal(R.inspect(proj).dirtyGenerated, 1);
+    assert.ok(R.commitGenerated(proj).ok);
+    assert.ok(inHead());
+    assert.equal(R.inspect(proj).dirtyGenerated, 0);
+    assert.match(git("status", "--porcelain", "-uall").stdout, /\?\? \.ai\/mine\.txt/);
+
+    // modified (async variant)
+    writeFileSync(rolesFile, "marketer\n");
+    assert.equal(R.inspect(proj).dirtyGenerated, 1);
+    assert.ok((await R.commitGeneratedAsync(proj)).ok);
+    assert.equal(git("show", "HEAD:.ai/agent-roles").stdout.trim(), "marketer");
+
+    // deleted, unstaged and already staged
+    for (const remove of [() => rmSync(rolesFile), () => git("rm", "-q", ".ai/agent-roles")]) {
+      remove();
+      assert.equal(R.inspect(proj).dirtyGenerated, 1);
+      const r = R.commitGenerated(proj);
+      assert.ok(r.ok && r.files === 1, JSON.stringify(r.log));
+      assert.ok(!inHead());
+      mkdirSync(join(proj, ".ai"), { recursive: true });
+      writeFileSync(rolesFile, "seo\n");
+      assert.ok(R.commitGenerated(proj).ok);
+    }
+
+    // ignored: neither dirty nor committed
+    git("rm", "-q", "--cached", ".ai/agent-roles");
+    writeFileSync(join(proj, ".gitignore"), ".ai/agent-roles\n");
+    git("commit", "-q", "-m", "ignore roles");
+    assert.equal(R.inspect(proj).dirtyGenerated, 0);
+    assert.ok((await R.commitGeneratedAsync(proj)).ok);
+    assert.ok(!inHead());
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(proj, { recursive: true, force: true });
+  }
+});

@@ -8,6 +8,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { ROOT } from "./core.mjs";
 import { vendorInto } from "./vendor.mjs";
+import { loadRoles, resolveRoles, projectRoles } from "./roles.mjs";
 import { libraryInfo, compareSemver, latestRemoteVersion, REPO_URL } from "./version.mjs";
 import { GENERATED_PATHS, changelogBetween } from "../update-agent-system.mjs";
 
@@ -85,6 +86,20 @@ export function generatedPaths(runtimes) {
   return GENERATED_PATHS.filter((g) => !(runtimes.length === 1 && ((runtimes[0] === "codex" && g.startsWith(".claude")) || (runtimes[0] === "claude" && g.startsWith(".codex")))));
 }
 
+// The roles choice is project config that must travel with the generated agents, so the dirty check and commits include it.
+const ROLES_FILE = ".ai/agent-roles";
+// "" = unchanged, absent or ignored; else its porcelain line (untracked, modified or deleted).
+const rolesStatus = (p) => git(p, "status", "--porcelain", "--untracked-files=all", "--", ROLES_FILE).stdout || "";
+
+// What commitGenerated(Async) commits. A deletion that is already staged cannot be `git add`ed again.
+function commitPaths(p, runtimes) {
+  const paths = generatedPaths(runtimes).filter((g) => existsSync(join(p, g)));
+  const s = rolesStatus(p);
+  if (!s) return { paths, addPaths: paths };
+  const all = [...paths, ROLES_FILE];
+  return { paths: all, addPaths: s.startsWith("D ") ? paths : all };
+}
+
 export function inspect(path, latest = libraryInfo().version) {
   const p = norm(path);
   const o = { path: p, name: basename(p), exists: existsSync(p), version: null, latest, status: "missing" };
@@ -101,13 +116,28 @@ export function inspect(path, latest = libraryInfo().version) {
   if (o.git) {
     const br = git(p, "symbolic-ref", "--short", "-q", "HEAD");
     o.branch = br.status === 0 ? br.stdout.trim() : "(detached)";
-    o.dirtyGenerated = git(p, "status", "--porcelain", "--untracked-files=no", "--", ...generatedPaths(o.runtimes)).stdout.split("\n").filter(Boolean).length;
+    o.dirtyGenerated = git(p, "status", "--porcelain", "--untracked-files=no", "--", ...generatedPaths(o.runtimes)).stdout.split("\n").filter(Boolean).length + (rolesStatus(p) ? 1 : 0);
     o.dirtyTotal = git(p, "status", "--porcelain").stdout.split("\n").filter(Boolean).length;
   }
   o.protocol = { claude: protocolState(join(p, "CLAUDE.md")), codex: protocolState(join(p, "AGENTS.md")) };
   o.sessionHook = hookEnabled(p) || existsSync(join(p, ".codex", "hooks.json"));
+  o.roles = projectRoles(p);
+  try { o.profile = readFileSync(join(p, ".ai", "agent-profile"), "utf8").trim() || null; } catch { o.profile = null; }
   return o;
 }
+
+export const rolesCatalog = () => loadRoles();
+
+// Validates a roles param (array of ids). Returns the cleaned array; throws on unknown ids.
+function checkRoles(roles) {
+  if (roles === undefined || roles === null) return [];
+  if (!Array.isArray(roles) || !roles.every(isStr)) throw new Error("roles must be an array of role ids");
+  resolveRoles(roles);
+  return roles;
+}
+
+// sync-agents roster args: roles (if any) take precedence over the profile.
+const rosterArgs = (roles, profile) => (roles.length ? ["--roles", roles.join(",")] : profile ? ["--profile", profile] : []);
 
 export const settingsFile = () => join(process.env.AGENT_SYSTEM_HOME || join(homedir(), ".agent-system"), "settings.json");
 const DEFAULT_SETTINGS = { autoCommit: "manual" };
@@ -188,13 +218,15 @@ function run(label, script, args, log) {
 }
 
 // Install the library into an existing project (and remember it). Never commits.
-export function install(path, { profile } = {}) {
+export function install(path, { profile, roles } = {}) {
   const p = norm(path);
   const log = [];
   if (!existsSync(p)) return { ok: false, log: [`${p} does not exist`] };
+  let rs;
+  try { rs = checkRoles(roles); } catch (e) { return { ok: false, log: [String(e.message)] }; }
   const sync = join(p, ".agent-system", "scripts");
   const ok = run("vendor-into", join(ROOT, "scripts", "vendor-into.mjs"), [p], log)
-    && run("sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...(profile ? ["--profile", profile] : [])], log)
+    && run("sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...rosterArgs(rs, profile)], log)
     && run("validate-config", join(sync, "validate-config.mjs"), ["--project", p, ...targetArgs(p)], log);
   if (ok) register(p);
   return { ok, log };
@@ -252,8 +284,10 @@ function addProtocolMarkers(p, log) {
   }
 }
 
-export function newProject(dir, { name, profile = "full", summary } = {}) {
-  const args = [join(ROOT, "scripts", "new-project.mjs"), norm(dir), "--profile", profile];
+export function newProject(dir, { name, profile = "full", summary, roles } = {}) {
+  let rs;
+  try { rs = checkRoles(roles); } catch (e) { return { ok: false, log: [String(e.message)] }; }
+  const args = [join(ROOT, "scripts", "new-project.mjs"), norm(dir), "--profile", profile, ...(rs.length ? ["--roles", rs.join(",")] : [])];
   if (name) args.push("--name", name);
   if (summary) args.push("--summary", summary);
   const r = spawnSync(process.execPath, args, { encoding: "utf8", env: childEnv(), windowsHide: true });
@@ -299,10 +333,10 @@ export function commitGenerated(path) {
   const p = norm(path);
   const o = inspect(p);
   if (!o.git) return { ok: false, log: ["not a git repository"] };
-  const paths = generatedPaths(o.runtimes).filter((g) => existsSync(join(p, g)));
+  const { paths, addPaths } = commitPaths(p, o.runtimes);
   const log = [];
   const g = (...a) => { const r = git(p, ...a); const out = (r.stdout || r.stderr || "").trim(); log.push(`$ git ${a.slice(0, 3).join(" ")}${out ? `\n${out}` : ""}`); return r; };
-  g("add", "--", ...paths);
+  g("add", "--", ...addPaths);
   const staged = git(p, "diff", "--cached", "--name-only", "--", ...paths).stdout.split("\n").filter(Boolean);
   if (!staged.length) return { ok: true, log: ["nothing to commit in generated files"] };
   const ident = git(p, "config", "user.email").stdout.trim() ? [] : ["-c", "user.name=agent-system", "-c", "user.email=agent-system@localhost"];
@@ -346,10 +380,10 @@ export async function commitGeneratedAsync(path) {
   const p = norm(path);
   const o = inspect(p);
   if (!o.git) return { ok: false, log: ["not a git repository"] };
-  const paths = generatedPaths(o.runtimes).filter((g) => existsSync(join(p, g)));
+  const { paths, addPaths } = commitPaths(p, o.runtimes);
   const log = [];
   const g = async (...a) => { const r = await gitA(p, ...a); const out = (r.stdout || r.stderr || "").trim(); log.push(`$ git ${a.slice(0, 3).join(" ")}${out ? `\n${out}` : ""}`); return r; };
-  await g("add", "--", ...paths);
+  await g("add", "--", ...addPaths);
   const staged = (await gitA(p, "diff", "--cached", "--name-only", "--", ...paths)).stdout.split("\n").filter(Boolean);
   if (!staged.length) return { ok: true, log: ["nothing to commit in generated files"] };
   const ident = (await gitA(p, "config", "user.email")).stdout.trim() ? [] : ["-c", "user.name=agent-system", "-c", "user.email=agent-system@localhost"];
@@ -364,7 +398,8 @@ const VENDOR_LABELS = ["Перевірка проєкту та незакомі�
 const COMMIT_STEP = "Автокоміт згенерованих файлів";
 const NEW_LABELS = ["Створення папки та git init", "Встановлення файлів оркестратора", GEN, "Перевірка конфігурації", "Перший коміт"];
 const PROTOCOL_LABELS = ["Додавання маркерів у CLAUDE.md / AGENTS.md", GEN, "Увімкнення хука session-context"];
-const COMMIT_LABELS = ["Коміт згенерованих файлів оркестратора"];
+const ROLES_LABELS = ["Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"];
+const COMMIT_LABELS =["Коміт згенерованих файлів оркестратора"];
 
 function touch(job) {
   let n = 0;
@@ -397,7 +432,7 @@ async function stepRun(job, i, last, label, script, args, emit) {
 }
 
 // install (profile) / upgrade (force, autoCommit) of ONE project; steps base..base+4 (+5 with the auto-commit step).
-async function vendorFlow(job, base, p, { install = false, profile, force = false, autoCommit = false }) {
+async function vendorFlow(job, base, p, { install = false, profile, roles = [], force = false, autoCommit = false }) {
   const last = base + (autoCommit ? 5 : 4);
   const log = [];
   const emit = (m) => { log.push(m); job.log.push(m); };
@@ -443,7 +478,7 @@ async function vendorFlow(job, base, p, { install = false, profile, force = fals
   emit(`$ vendor-into\n${vlog.join("\n")}`);
 
   const sync = join(p, ".agent-system", "scripts");
-  let ok = await stepRun(job, base + 3, last, "sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...(install ? (profile ? ["--profile", profile] : []) : targetArgs(p))], emit);
+  let ok = await stepRun(job, base + 3, last, "sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...(install ? rosterArgs(roles, profile) : targetArgs(p))], emit);
   ok = ok && await stepRun(job, base + 4, last, "validate-config", join(sync, "validate-config.mjs"), ["--project", p, ...targetArgs(p)], emit);
   if (install) {
     if (ok) register(p);
@@ -495,8 +530,8 @@ async function protocolFlow(job, p) {
   job.results.push({ ok, log });
 }
 
-async function newFlow(job, dir, { name, profile = "full", summary }) {
-  const args = [join(ROOT, "scripts", "new-project.mjs"), dir, "--profile", profile];
+async function newFlow(job, dir, { name, profile = "full", summary, roles = [] }) {
+  const args = [join(ROOT, "scripts", "new-project.mjs"), dir, "--profile", profile, ...(roles.length ? ["--roles", roles.join(",")] : [])];
   if (name) args.push("--name", name);
   if (summary) args.push("--summary", summary);
   const marks = [/^• git init/, /^• vendoring/, /^• sync/, /^• validating/, /^• first commit/];
@@ -523,6 +558,36 @@ async function newFlow(job, dir, { name, profile = "full", summary }) {
   job.results.push({ ok: r.status === 0, log: [out] });
 }
 
+// Change a project's roles: sync-agents --roles (writes new agent files, removes stale generated ones), then validate.
+async function rolesFlow(job, p, roles, autoCommit) {
+  const log = [];
+  const emit = (m) => { log.push(m); job.log.push(m); };
+  const last = autoCommit ? 3 : 2;
+  const fail = (i, reason) => { st(job, i, "error", reason); skip(job, i + 1, last); emit(reason); job.results.push({ ok: false, path: p, log }); };
+  if (!hasInstall(p)) return fail(0, "not an installed project");
+  st(job, 0, "running");
+  const r = await spawnA(process.execPath, [join(p, ".agent-system", "scripts", "sync-agents.mjs"), "--project", p, "--roles", roles.length ? roles.join(",") : "none", ...targetArgs(p)]);
+  const out = r.out.trim();
+  emit(`$ sync-agents${out ? `\n${out}` : ""}`);
+  if (r.status !== 0) return fail(0, lastLine(out) || "sync-agents failed");
+  st(job, 0, "done");
+  const removed = out.split("\n").filter((l) => /^\s*- delete /.test(l)).length;
+  st(job, 1, "done", removed ? `${removed} файлів` : "нічого видаляти");
+  if (!await stepRun(job, 2, last, "validate-config", join(p, ".agent-system", "scripts", "validate-config.mjs"), ["--project", p, ...targetArgs(p)], emit)) { job.results.push({ ok: false, path: p, log }); return; }
+  let committed = false;
+  if (autoCommit) {
+    if (inspect(p).git) {
+      st(job, 3, "running");
+      const c = await commitGeneratedAsync(p);
+      emit(["auto-commit generated files", ...c.log].join("\n"));
+      committed = !!c.ok && !!c.files;
+      if (c.ok) st(job, 3, "done", c.files ? `${c.files} файлів` : "нічого комітити");
+      else st(job, 3, "error", lastLine(c.log.join("\n")) || "commit failed");
+    } else skip(job, 3, 3);
+  }
+  job.results.push({ ok: true, path: p, roles: roles.length ? roles : null, committed, log });
+}
+
 async function commitFlow(job, p) {
   st(job, 0, "running");
   const res = await commitGeneratedAsync(p);
@@ -534,7 +599,7 @@ async function commitFlow(job, p) {
 
 const isStr = (v) => typeof v === "string" && v.trim() !== "";
 
-// kind: upgrade {paths, force?} | install {path, profile?} | new {dir, name?, profile?, summary?} | protocol {path} | commit {path}
+// kind: upgrade {paths, force?} | install {path, profile?, roles?} | new {dir, name?, profile?, roles?, summary?} | roles {path, roles} | protocol {path} | commit {path}
 // Throws on invalid input. onDone (optional) runs once when the job has finished.
 export function startJob(kind, params = {}, { onDone } = {}) {
   const proj = (p) => basename(norm(p));
@@ -550,12 +615,22 @@ export function startJob(kind, params = {}, { onDone } = {}) {
     if (!isStr(params.path)) throw new Error("path is required");
     const p = norm(params.path);
     defs = VENDOR_LABELS.map((label) => ({ project: proj(p), label }));
-    run = (job) => vendorFlow(job, 0, p, { install: true, profile: params.profile });
+    const roles = checkRoles(params.roles);
+    run = (job) => vendorFlow(job, 0, p, { install: true, profile: params.profile, roles });
   } else if (kind === "new") {
     if (!isStr(params.dir)) throw new Error("dir is required");
     const d = norm(params.dir);
+    const roles = checkRoles(params.roles);
     defs = NEW_LABELS.map((label) => ({ project: proj(d), label }));
-    run = (job) => newFlow(job, d, params);
+    run = (job) => newFlow(job, d, { ...params, roles });
+  } else if (kind === "roles") {
+    if (!isStr(params.path)) throw new Error("path is required");
+    if (!Array.isArray(params.roles)) throw new Error("roles must be an array of role ids");
+    const p = norm(params.path);
+    const roles = checkRoles(params.roles);
+    const autoCommit = loadSettings().autoCommit === "auto";
+    defs = (autoCommit ? [...ROLES_LABELS, COMMIT_STEP] : ROLES_LABELS).map((label) => ({ project: proj(p), label }));
+    run = (job) => rolesFlow(job, p, roles, autoCommit);
   } else if (kind === "protocol" || kind === "commit") {
     if (!isStr(params.path)) throw new Error("path is required");
     const p = norm(params.path);

@@ -6,6 +6,7 @@
 //   node scripts/sync-agents.mjs --target claude
 //   node scripts/sync-agents.mjs --project <dir>     # emit into a consuming project's .claude/
 //   node scripts/sync-agents.mjs --project <dir> --profile backend-service   # only that roster (profiles/*.yaml); remembered in <dir>/.ai/agent-profile
+//   node scripts/sync-agents.mjs --project <dir> --roles developer,designer   # base + those roles (roles/roles.yaml); remembered in <dir>/.ai/agent-roles, wins over the profile; --roles none clears
 //
 // Never overwrites project runtime state (.claude/docs, .claude/tasks, .claude/logs,
 // .claude/commands, .claude/settings*.json, .codex/config.toml). Hook definitions
@@ -15,6 +16,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { p, pp, isProjectMode, loadAgents, loadModelMap, copySupportDirs, applyProfile } from "./lib/core.mjs";
+import { parseRoleIds, resolveRoles } from "./lib/roles.mjs";
 import * as claude from "../adapters/claude/generate.mjs";
 import { syncSkills } from "../adapters/claude/generate-skills.mjs";
 import { syncHooks } from "../adapters/claude/generate-hooks.mjs";
@@ -69,10 +71,16 @@ function syncClaude({ agents, modelMap, skillFilter }) {
   };
 }
 
-// remember an explicit --profile so a plain re-sync keeps the roster
-if (!check && isProjectMode() && args.includes("--profile")) {
+// remember an explicit --profile / --roles so a plain re-sync keeps the roster.
+// --roles wins over the profile; an explicit --profile without --roles drops remembered roles; --roles none clears them.
+if (!check && isProjectMode() && (args.includes("--profile") || args.includes("--roles"))) {
   mkdirSync(pp(".ai"), { recursive: true });
-  writeFileSync(pp(".ai", "agent-profile"), args[args.indexOf("--profile") + 1] + "\n");
+  if (args.includes("--profile")) writeFileSync(pp(".ai", "agent-profile"), args[args.indexOf("--profile") + 1] + "\n");
+  const rf = pp(".ai", "agent-roles");
+  const ids = args.includes("--roles") ? parseRoleIds(args[args.indexOf("--roles") + 1] || "") : [];
+  try { resolveRoles(ids); } catch (e) { console.error(`✗ ${e.message}`); process.exit(2); }
+  if (ids.length) writeFileSync(rf, ids.join(",") + "\n");
+  else rmSync(rf, { force: true });
 }
 
 let totalDrift = 0;

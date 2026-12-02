@@ -3,6 +3,7 @@
 // "Project" (Claude Code desktop) or a Codex session sees it from the very first thread.
 //
 //   node scripts/new-project.mjs <dir> [--profile full|backend-service|nextjs-marketing]
+//                                      [--roles developer,designer]   (instead of a profile; see roles/roles.yaml)
 //                                      [--name "Human name"] [--summary "one sentence"]
 //                                      [--github private|public] [--repo <repo-name>] [--no-commit]
 //
@@ -17,12 +18,13 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from 
 import { join, resolve, basename } from "node:path";
 import { spawnSync } from "node:child_process";
 import { ROOT } from "./lib/core.mjs";
+import { parseRoleIds, resolveRoles } from "./lib/roles.mjs";
 import { libraryInfo } from "./lib/version.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(`--${n}`);
 const opt = (n, d = null) => (flag(n) ? argv[argv.indexOf(`--${n}`) + 1] : d);
-const VALUE_FLAGS = new Set(["profile", "name", "summary", "github", "repo"]);
+const VALUE_FLAGS = new Set(["profile", "roles", "name", "summary", "github", "repo"]);
 const positional = argv.filter((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && VALUE_FLAGS.has(argv[i - 1].slice(2))));
 const target = positional[0];
 const fail = (m) => { console.error(`✗ ${m}`); process.exit(1); };
@@ -33,6 +35,8 @@ const profile = opt("profile", "full");
 const github = opt("github");
 if (github && !["private", "public"].includes(github)) fail('--github must be "private" or "public"');
 if (!existsSync(join(ROOT, "profiles", `${profile}.yaml`))) fail(`unknown profile "${profile}" (profiles/*.yaml)`);
+const roles = parseRoleIds(opt("roles", ""));
+try { resolveRoles(roles); } catch (e) { fail(e.message); }
 const name = opt("name", basename(dir));
 const repoName = opt("repo", basename(dir));
 const summary = opt("summary", "[одне речення: що це за продукт і для кого]");
@@ -100,9 +104,10 @@ ${summary}
 
 writeFileSync(join(dir, ".gitignore"), ".ai/logs/\n.ai/state/\n.worktrees/\n.claude/settings.local.json\nnode_modules/\n");
 
-step(`sync (profile: ${profile})`);
+const rosterArgs = roles.length ? ["--roles", roles.join(",")] : ["--profile", profile];
+step(`sync (${roles.length ? `roles: ${roles.join(",")}` : `profile: ${profile}`})`);
 const sync = join(dir, ".agent-system/scripts/sync-agents.mjs");
-node(sync, "--project", dir, "--profile", profile);
+node(sync, "--project", dir, ...rosterArgs);
 node(join(dir, ".agent-system/scripts/sync-agents.mjs"), "--project", dir, "--check");
 step("validating config");
 node(join(dir, ".agent-system/scripts/validate-config.mjs"), "--project", dir);

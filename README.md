@@ -244,6 +244,22 @@ node scripts/new-project.mjs <dir> [--profile full|backend-service|nextjs-market
 з `--github` ще й створює репозиторій через `gh` і пушить. Хуки не вмикаються. Потім у Claude Code Projects додайте цей
 GitHub-репозиторій (Environment → Repositories) і відкрийте новий потік. Існуючий проєкт — `vendor-into.mjs`.
 
+## Ролі (склад агентів за професією)
+
+Замість профілю можна обрати ролі зі `roles/roles.yaml`: `developer`, `mobile`, `designer`, `marketer`, `seo`. Проєкт завжди
+отримує базових агентів (task-intake, project-manager, review-orchestrator тощо) плюс агентів обраних ролей.
+
+```
+node scripts/sync-agents.mjs --project <dir> --roles developer,designer   # запам'ятовується в <dir>/.ai/agent-roles
+node scripts/sync-agents.mjs --project <dir> --roles none                 # скинути ролі
+node scripts/new-project.mjs <dir> --roles marketer,seo
+```
+
+Ролі мають пріоритет над `.ai/agent-profile`; явний `--profile` без `--roles` видаляє `.ai/agent-roles`. Прибрана роль
+видаляє згенеровані файли агентів у `.claude/agents` і `.codex/agents`; оновлення проєкту ролі зберігає. Проєктні (локальні)
+агенти ролями не фільтруються. `.ai/agent-roles` (якщо не в `.gitignore`) враховується перевіркою незакомічених
+змін і комітиться разом зі згенерованими файлами. У десктопній програмі: `GET /api/roles`, поле `roles` у `/api/state`, завдання `roles`.
+
 ## Версії
 
 `VERSION` + `CHANGELOG.md` (semver, git-тег `v<версія>`). Скрипт `node scripts/version.mjs [--latest]`

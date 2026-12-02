@@ -42,6 +42,10 @@
   @media (prefers-reduced-motion: reduce) { .pfill { transition:none; } }
   .opt { display:flex; gap:8px; align-items:flex-start; color:var(--ink); font-size:14px; margin:6px 0; }
   .opt input { margin-top:3px; } .opt .mut { display:block; }
+  fieldset.roles { border:1px solid var(--line); border-radius:8px; margin:10px 0 0; padding:8px 12px; }
+  fieldset.roles legend { font-size:12px; color:var(--mut); padding:0 4px; }
+  .roles details { margin:2px 0 0; } .roles summary { cursor:pointer; color:var(--acc); font-size:12px; }
+  .rtotal { font-weight:600; margin-top:6px; }
   code { font:12px ui-monospace,Consolas,monospace; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; }
 </style>
 </head>
@@ -74,17 +78,23 @@
   <div class="card hide" id="addP">
     <h2>Встановити оркестратор в існуючий проєкт</h2>
     <div class="grid"><div><label>Шлях до папки проєкту</label><input class="wide" id="addDir"></div>
-    <div><label>Профіль</label><select id="addProfile"><option>full</option><option>backend-service</option><option>nextjs-marketing</option></select></div>
     <div><button id="addGo">Встановити</button></div></div>
+    <div id="addRoles"></div>
     <div class="mut">Створює .agent-system, .claude, .codex. Нічого не комітить і не публікує.</div>
   </div>
   <div class="card hide" id="newP">
     <h2>Новий проєкт (порожня папка)</h2>
     <div class="grid"><div><label>Шлях до нової папки</label><input class="wide" id="newDir"></div>
     <div><label>Назва</label><input id="newName"></div>
-    <div><label>Профіль</label><select id="newProfile"><option>full</option><option>backend-service</option><option>nextjs-marketing</option></select></div>
     <div><button id="newGo">Створити</button></div></div>
+    <div id="newRoles"></div>
     <div class="mut">git init + перший коміт, CLAUDE.md/AGENTS.md, memory bank, хук session-context. На GitHub не публікується.</div>
+  </div>
+
+  <div class="card hide" id="rolesP">
+    <h2 id="rolesT">Ролі</h2>
+    <div id="rolesBody"></div>
+    <div class="bar"><button class="primary" id="rolesSave">Зберегти</button><button id="rolesCancel">Скасувати</button></div>
   </div>
 
   <div class="card hide" id="jobC" aria-live="polite">
@@ -142,6 +152,68 @@ function protoCell(p) {
     `CLAUDE ${f(p.protocol?.claude)} · AGENTS ${f(p.protocol?.codex)} · хук ${p.sessionHook ? "✓" : "—"}`);
 }
 
+// ---- Ролі ----
+let ROLES = null; // {base:[], roles:[{id,title,description,agents}]}; null = /api/roles недоступний
+const agentWord = (n) => (n % 10 === 1 && n % 100 !== 11) ? "агент" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? "агенти" : "агентів";
+async function loadRoles() { try { ROLES = await api("/api/roles"); } catch { ROLES = null; } }
+// initial: масив id ролей або null (= усі). Повертає { node, get() -> id[] }.
+function rolePicker(prefix, initial) {
+  if (!ROLES) return { node: el("div", { className: "mut" }, "Список ролей недоступний — буде використано повний набір (профіль full)."), get: () => undefined };
+  const chosen = new Set(initial || ROLES.roles.map((r) => r.id));
+  const total = el("div", { className: "rtotal", role: "status", "aria-live": "polite" });
+  const boxes = [];
+  const update = () => {
+    const ids = new Set(ROLES.base);
+    ROLES.roles.forEach((r) => { if (chosen.has(r.id)) r.agents.forEach((a) => ids.add(a)); });
+    total.textContent = `Буде встановлено: ${ids.size} ${agentWord(ids.size)}` + (chosen.size ? ` (ролей: ${chosen.size})` : " — лише базовий набір");
+  };
+  const fs = el("fieldset", { className: "roles" }, el("legend", {}, "Ролі агентів"));
+  fs.append(el("div", { className: "mut", style: "word-break:normal" }, `Базовий набір (завжди): ${ROLES.base.join(", ") || "—"}`));
+  const setAll = (on) => { boxes.forEach((b) => { b.checked = on; on ? chosen.add(b.value) : chosen.delete(b.value); }); update(); };
+  const all = el("button", { type: "button", className: "link", textContent: "Усі ролі" }); all.onclick = () => setAll(true);
+  const none = el("button", { type: "button", className: "link", textContent: "Жодної (лише базовий набір)" }); none.onclick = () => setAll(false);
+  fs.append(el("div", {}, all, none));
+  for (const r of ROLES.roles) {
+    const id = `${prefix}-${r.id}`;
+    const cb = el("input", { type: "checkbox", id, value: r.id, checked: chosen.has(r.id) });
+    cb.onchange = () => { cb.checked ? chosen.add(r.id) : chosen.delete(r.id); update(); };
+    boxes.push(cb);
+    fs.append(el("div", { className: "opt" }, cb, el("div", {},
+      el("label", { htmlFor: id, style: "margin:0;color:inherit;font-size:inherit" }, `${r.title} · ${r.agents.length} ${agentWord(r.agents.length)}`, r.description ? el("span", { className: "mut" }, r.description) : ""),
+      el("details", {}, el("summary", {}, "агенти"), el("div", { className: "mut", style: "word-break:normal" }, r.agents.join(", "))))));
+  }
+  fs.append(total); update();
+  return { node: fs, get: () => ROLES.roles.map((r) => r.id).filter((id) => chosen.has(id)) };
+}
+function rolesSummary(p) {
+  if (!ROLES) return "";
+  if (!p.roles) return p.profile && p.profile !== "full" ? `Профіль: ${p.profile}` : "Ролі: усі";
+  if (!p.roles.length) return "Ролі: лише базовий набір";
+  const t = p.roles.map((id) => (ROLES.roles.find((r) => r.id === id) || { title: id }).title);
+  return "Ролі: " + (t.length > 3 ? `${t.slice(0, 3).join(", ")} +${t.length - 3}` : t.join(", "));
+}
+let addPick, newPick, rolePick, rolesFor = null;
+function mountPickers() {
+  addPick = rolePicker("add"); $("addRoles").replaceChildren(addPick.node);
+  newPick = rolePicker("new"); $("newRoles").replaceChildren(newPick.node);
+}
+function openRoles(p) {
+  rolesFor = p; rolePick = rolePicker("pr", p.roles || null);
+  $("rolesT").textContent = `Ролі проєкту ${p.name}`;
+  $("rolesBody").replaceChildren(rolePick.node);
+  $("rolesSave").disabled = !ROLES;
+  $("rolesP").classList.remove("hide"); $("rolesP").scrollIntoView({ block: "nearest" });
+  const f = $("rolesBody").querySelector("input"); if (f) f.focus();
+}
+$("rolesCancel").onclick = () => { $("rolesP").classList.add("hide"); rolesFor = null; };
+$("rolesSave").onclick = async () => {
+  if (!rolesFor || !ROLES) return;
+  const p = rolesFor, ids = rolePick.get();
+  const shown = ids.length ? ids.map((id) => ROLES.roles.find((r) => r.id === id).title).join(", ") : "лише базовий набір";
+  await action(`Змінити ролі в ${p.name} на: ${shown}?\nНабір агентів у проєкті буде синхронізовано (файли оновляться в робочому дереві, без коміту й публікації).`, "/api/roles", { path: p.path, roles: ids });
+  if (!busy) { $("rolesP").classList.add("hide"); rolesFor = null; }
+};
+
 function render() {
   $("meta").textContent = `Бібліотека v${S.library.version}${S.library.commit ? " @ " + S.library.commit : ""} · реєстр: ${S.registry}`;
   const old = S.projects.filter((p) => p.status === "outdated");
@@ -158,15 +230,18 @@ function render() {
     const notes = el("button", { className: "link", textContent: "що нового" }); notes.onclick = () => showNotes(p);
     const proto = el("button", { className: "link", textContent: "увімкнути" }); proto.onclick = () => action(`Увімкнути протокол старту в ${p.name}? Додасть маркери в CLAUDE.md/AGENTS.md і хук session-context (нічого не комітить).`, "/api/protocol", { path: p.path });
     const forget = el("button", { className: "link", textContent: "прибрати" }); forget.onclick = () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path });
+    const installed = !(p.status === "missing" || p.status === "not-installed");
+    const rolesBtn = el("button", { className: "link", textContent: "Ролі", title: "Обрати ролі агентів для проєкту" }); rolesBtn.onclick = () => openRoles(p);
+    const rs = installed ? rolesSummary(p) : "";
     rows.append(el("tr", {},
       el("td", {}, cb),
-      el("td", {}, el("strong", {}, p.name), el("div", { className: "mut" }, p.path), warn),
+      el("td", {}, el("strong", {}, p.name), el("div", { className: "mut" }, p.path), rs ? el("div", { className: "mut", style: "word-break:normal" }, rs) : "", warn),
       el("td", {}, p.version ? (p.status === "outdated" ? `${p.version} → ${p.latest}` : p.version) : "—"),
       el("td", {}, el("span", { className: `badge ${p.status}` }, STATUS[p.status] || p.status)),
       el("td", {}, (p.runtimes || []).map((r) => el("span", { className: "chip" }, r))),
       el("td", {}, protoCell(p), el("div", {}, p.status === "missing" || p.status === "not-installed" ? "" : proto)),
       el("td", {}, p.git ? `${p.branch}${p.dirtyTotal ? ` · змін: ${p.dirtyTotal}` : ""}` : "—"),
-      el("td", {}, notes, forget)));
+      el("td", {}, installed ? rolesBtn : "", notes, forget)));
   }
   sync();
 }
@@ -177,7 +252,7 @@ function sync() {
 }
 
 async function load() { S = await api("/api/state"); for (const p of [...selected]) if (!S.projects.some((x) => x.path === p)) selected.delete(p); render(); }
-const JOB_KIND = { "/api/upgrade": "upgrade", "/api/install": "install", "/api/new": "new", "/api/protocol": "protocol", "/api/commit-generated": "commit" };
+const JOB_KIND = { "/api/upgrade": "upgrade", "/api/install": "install", "/api/new": "new", "/api/protocol": "protocol", "/api/commit-generated": "commit", "/api/roles": "roles" };
 const ICON = { pending: "○", running: "◔", done: "✓", error: "✗", skipped: "–" };
 function renderJob(j) {
   const pct = Math.max(0, Math.min(100, Math.round(j.percent || 0)));
@@ -254,8 +329,10 @@ $("scanGo").onclick = async () => {
   box.append(el("pre", {}, r.found.map((f) => `${f.registered ? "✓ уже в списку" : "+ нове        "}  ${f.path}`).join("\n")));
   if (fresh.length) { const b = el("button", { className: "primary", textContent: `Додати знайдені (${fresh.length})` }); b.onclick = () => action("", "/api/register", { paths: fresh.map((f) => f.path) }).then(() => box.replaceChildren()); box.append(b); }
 };
-$("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), profile: $("addProfile").value });
-$("newGo").onclick = () => action(`Створити новий проєкт у ${$("newDir").value}?`, "/api/new", { dir: $("newDir").value.trim(), name: $("newName").value.trim() || undefined, profile: $("newProfile").value });
+$("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), ...pickBody(addPick) });
+$("newGo").onclick = () => action(`Створити новий проєкт у ${$("newDir").value}?`, "/api/new", { dir: $("newDir").value.trim(), name: $("newName").value.trim() || undefined, ...pickBody(newPick) });
+// roles має пріоритет над profile; якщо /api/roles недоступний — лишається профіль full
+const pickBody = (pk) => { const r = pk && pk.get(); return r ? { roles: r } : { profile: "full" }; };
 async function checkApp() {
   try {
     const c = await api("/api/check");
@@ -297,6 +374,8 @@ function renderSettings() {
   const L = d.library;
   card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (режим розробки)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ Є нова збірка застосунку v${d.app.latest} — потрібен новий інсталятор (скажіть Claude зібрати)`) : (d.app.latest ? el("div", { className: "mut" }, `остання збірка в репозиторії: v${d.app.latest}`) : ""))],
     ["Бібліотека", el("span", {}, `v${L.version}${L.commit ? " @ " + L.commit.slice(0, 7) : ""}`, el("div", { className: "mut" }, L.root))]]));
+  card("Ролі агентів", el("div", {}, "Роль — це набір спеціалізованих агентів (наприклад, розробник чи SEO). Базовий набір агентів встановлюється завжди, ролі додаються поверх нього."),
+    el("div", { className: "mut", style: "word-break:normal;margin-top:6px" }, "Ролі обираються для кожного проєкту окремо: під час встановлення чи створення проєкту, або пізніше — кнопкою «Ролі» в рядку проєкту. Глобальних налаштувань ролей немає."));
   const c = d.plugins.claude, o = d.plugins.orchestrator;
   const en = (v) => v === true ? ["current", "увімкнено"] : v === false ? ["outdated", "вимкнено"] : ["", "невідомо"];
   const cp = !c.found ? el("div", { className: "mut" }, "Не знайдено (~/.claude/plugins)")
@@ -317,7 +396,7 @@ async function openSettings(on) {
 }
 $("settingsBtn").onclick = () => openSettings(true);
 $("setBack").onclick = () => openSettings(false);
-load().then(checkApp).catch((e) => log(String(e)));
+loadRoles().then(() => { mountPickers(); return load(); }).then(checkApp).catch((e) => log(String(e)));
 </script>
 </body>
 </html>
