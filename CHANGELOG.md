@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.13.0
 
 - Settings screen (UI + desktop app): autostart with Windows (desktop app only), commit mode after an update — manual (default) or automatic (commits only the generated orchestrator files, locally, never pushes) — app/library versions, and plugin info (Claude Code plugins read from ~/.claude, orchestrator plugin build). Stored in `~/.agent-system/settings.json`; API `GET/POST /api/settings`; `startUi({ host })` lets the Electron shell expose autostart and its version. The shell part needs the next installer build; in a browser or the old shell the autostart toggle is shown as unavailable.
 
