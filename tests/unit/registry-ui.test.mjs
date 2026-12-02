@@ -367,7 +367,7 @@ test("job upgrade: a blocked project errors, its later steps are skipped, the ne
     assert.equal(job.percent, 100);
     const blocked = job.steps.filter((s) => s.project === "blocked");
     assert.equal(blocked[0].status, "error");
-    assert.ok(blocked[0].detail.includes("uncommitted"));
+    assert.ok(blocked[0].detail.includes("незакомічені"));
     assert.ok(blocked.slice(1).every((s) => s.status === "skipped"));
     assert.ok(job.steps.filter((s) => s.project === "fine").every((s) => s.status === "done"));
     assert.equal(job.results[0].ok, false);
@@ -481,19 +481,22 @@ test("roles: GET /api/roles, install with roles, roles job (drop a role removes 
     assert.equal((await t.api("POST", "/api/jobs", { kind: "roles", path: proj, roles: ["wizard"] })).status, 400);
     assert.equal((await t.api("POST", "/api/jobs", { kind: "roles", path: join(t.base, "stranger"), roles: ["seo"] })).status, 400, "not registered");
 
-    // drop seo
+    // drop seo (generated files must be committed first, like for an upgrade)
+    const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj, encoding: "utf8" });
+    git("add", "-A"); git("commit", "-q", "-m", "installed");
     const r = await t.api("POST", "/api/jobs", { kind: "roles", path: proj, roles: ["marketer"] });
     assert.equal(r.status, 200);
     const job = (await t.poll((await r.json()).jobId)).pop();
     assert.equal(job.status, "done", JSON.stringify(job.log));
-    assert.deepEqual(job.steps.map((s) => s.label), ["Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"]);
+    assert.deepEqual(job.steps.map((s) => s.label), ["Перевірка проєкту та незакомічених змін", "Оновлення копії бібліотеки в проєкті", "Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"]);
     assert.ok(job.steps.every((s) => s.status === "done"));
-    assert.match(job.steps[1].detail, /^\d+ файлів$/);
+    assert.match(job.steps[3].detail, /^\d+ файлів$/);
     assert.ok(!existsSync(join(proj, ".claude/agents/seo-specialist.md")));
     assert.ok(!existsSync(join(proj, ".codex/agents/seo-specialist.toml")));
     assert.deepEqual(t.R.inspect(proj).roles, ["marketer"]);
 
     // an upgrade re-syncs but keeps the roles
+    git("add", "-A"); git("commit", "-q", "-m", "roles changed");
     const up = t.R.upgrade(proj, { force: true });
     assert.ok(up.ok, JSON.stringify(up.log));
     assert.ok(!existsSync(join(proj, ".claude/agents/seo-specialist.md")));
@@ -501,13 +504,12 @@ test("roles: GET /api/roles, install with roles, roles job (drop a role removes 
     assert.deepEqual(t.R.inspect(proj).roles, ["marketer"]);
 
     // clearing roles brings every agent back; with autoCommit the roles file is committed with the agents
-    const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj, encoding: "utf8" });
     git("add", "-A"); git("commit", "-q", "-m", "base");
     t.R.saveSettings({ autoCommit: "auto" });
     const r2 = await t.api("POST", "/api/jobs", { kind: "roles", path: proj, roles: [] });
     const cleared = (await t.poll((await r2.json()).jobId)).pop();
     assert.equal(cleared.status, "done", JSON.stringify(cleared.log));
-    assert.equal(cleared.steps.length, 4);
+    assert.equal(cleared.steps.length, 6);
     assert.equal(t.R.inspect(proj).roles, null);
     assert.ok(existsSync(join(proj, ".claude/agents/backend-developer.md")));
     assert.equal(git("status", "--porcelain", "--", ".ai/agent-roles", ".claude/agents", ".codex/agents").stdout.trim(), "");
@@ -565,4 +567,74 @@ test("roles file counts as dirty and is committed with the generated files (untr
     rmSync(home, { recursive: true, force: true });
     rmSync(proj, { recursive: true, force: true });
   }
+});
+
+// A vendored copy from before a role existed (its block and preset removed), same VERSION as the library.
+function dropRole(proj, role) {
+  const f = join(proj, ".agent-system/roles/roles.yaml");
+  const lines = readFileSync(f, "utf8").split(/\r?\n/);
+  let skipping = false;
+  const next = lines.filter((l) => {
+    if (l === `  ${role}:`) skipping = true;
+    else if (!l.startsWith("    ")) skipping = false;
+    return !skipping;
+  });
+  assert.ok(next.length < lines.length);
+  writeFileSync(f, next.join("\n"));
+}
+
+test("stale vendored copy: roles job refreshes it, refuses dirty files, rolls back on failure; forced re-vendor keeps the dirty safety", async () => {
+  const t = await jobEnv("stale1");
+  try {
+    const proj = join(t.base, "stale");
+    mkdirSync(proj);
+    const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", ...a], { cwd: proj, encoding: "utf8" });
+    git("init", "-q", "-b", "main");
+    assert.ok(t.R.install(proj, { roles: ["seo"] }).ok);
+    dropRole(proj, "media");
+    git("add", "-A"); git("commit", "-q", "-m", "base");
+    const vendoredRoles = () => readFileSync(join(proj, ".agent-system/roles/roles.yaml"), "utf8");
+    const run = async (body) => (await t.poll((await (await t.api("POST", "/api/jobs", body)).json()).jobId)).pop();
+    const old = node([join(proj, ".agent-system/scripts/sync-agents.mjs"), "--project", proj, "--roles", "media"]);
+    assert.match(old.stderr, /unknown role\(s\): media/, "reproduces the bug");
+    assert.equal(git("status", "--porcelain").stdout, "", "the old failure leaves nothing behind");
+
+    // dirty generated files: both the roles job and a forced re-vendor refuse and touch nothing
+    writeFileSync(join(proj, ".claude/agent-system.json"), readFileSync(join(proj, ".claude/agent-system.json"), "utf8") + "\n");
+    for (const body of [{ kind: "roles", path: proj, roles: ["media"] }, { kind: "upgrade", paths: [proj], force: true }]) {
+      const job = await run(body);
+      assert.equal(job.status, "error");
+      assert.ok(job.steps[0].detail.includes("незакомічені"), job.steps[0].detail);
+      assert.ok(job.steps.slice(1).every((x) => x.status === "skipped"));
+      assert.ok(!vendoredRoles().includes("media:"));
+    }
+    assert.equal(t.R.upgrade(proj, { force: true }).ok, false, "force alone does not override dirty files");
+    git("checkout", "--", ".claude/agent-system.json");
+
+    // sync fails after the copy was refreshed: everything is put back
+    mkdirSync(join(proj, ".ai"), { recursive: true });
+    writeFileSync(join(proj, ".ai/agent-overlay.yaml"), "exclude_agents:\n  - nobody\n");
+    const failed = await run({ kind: "roles", path: proj, roles: ["media"] });
+    assert.equal(failed.status, "error", JSON.stringify(failed.log));
+    assert.ok(!vendoredRoles().includes("media:"));
+    assert.equal(git("status", "--porcelain", "--untracked-files=all").stdout.trim(), "?? .ai/agent-overlay.yaml");
+    rmSync(join(proj, ".ai/agent-overlay.yaml"));
+
+    const ok = await run({ kind: "roles", path: proj, roles: ["media"] });
+    assert.equal(ok.status, "done", JSON.stringify(ok.log));
+    assert.ok(vendoredRoles().includes("media:"));
+    assert.deepEqual(t.R.inspect(proj).roles, ["media"]);
+    assert.ok(existsSync(join(proj, ".claude/agents/video-editor.md")));
+
+    // forced re-vendor on the same version, with autoCommit
+    dropRole(proj, "mobile");
+    git("add", "-A"); git("commit", "-q", "-m", "stale again");
+    t.R.saveSettings({ autoCommit: "auto" });
+    assert.equal((await run({ kind: "upgrade", paths: [proj] })).steps[0].detail, "already up to date");
+    const forced = await run({ kind: "upgrade", paths: [proj], force: true });
+    assert.equal(forced.status, "done", JSON.stringify(forced.log));
+    assert.ok(vendoredRoles().includes("mobile:"));
+    assert.equal(forced.results[0].committed, true);
+    assert.equal(t.R.inspect(proj).dirtyGenerated, 0);
+  } finally { t.done(); }
 });

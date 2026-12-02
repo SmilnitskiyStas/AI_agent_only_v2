@@ -274,7 +274,7 @@ $("rolesSave").onclick = async () => {
   if (!rolesFor || !ROLES) return;
   const p = rolesFor, ids = rolePick.get();
   const shown = ids.length ? ids.map((id) => ROLES.roles.find((r) => r.id === id).title).join(", ") : "лише базовий набір";
-  await action(`Змінити ролі в ${p.name} на: ${shown}?\nНабір агентів у проєкті буде синхронізовано (файли оновляться в робочому дереві, без коміту й публікації).`, "/api/roles", { path: p.path, roles: rosterOf(ids) });
+  await action(`Змінити ролі в ${p.name} на: ${shown}?\nКопію бібліотеки в проєкті буде оновлено, а набір агентів синхронізовано (без публікації; коміт — лише якщо ввімкнено автокоміт).`, "/api/roles", { path: p.path, roles: rosterOf(ids) });
   if (!busy) { $("rolesP").classList.add("hide"); rolesFor = null; }
 };
 
@@ -356,6 +356,7 @@ function render() {
     const menuItems = [
       installed && { text: "Ролі", run: () => openRoles(p) },
       { text: "Що нового", run: () => showNotes(p) },
+      installed && { text: "Перевстановити файли оркестратора", run: () => action(`Перевстановити файли оркестратора в ${p.name}?\n\nПоточна бібліотека (v${S.library.version}) буде скопійована в проєкт, а агенти й навички згенеровані заново. Нічого не комітиться й не публікується, якщо в «Налаштуваннях» не ввімкнено автокоміт (autoCommit). Незакомічені зміни в згенерованих файлах зупинять дію.`, "/api/upgrade", { paths: [p.path], force: true }) },
       p.dirtyGenerated && { text: "Закомітити оновлення", run: () => action(`Закомітити змінені файли оркестратора (${p.dirtyGenerated}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path }) },
       { text: "Прибрати", danger: true, run: () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path }) },
     ].filter(Boolean);

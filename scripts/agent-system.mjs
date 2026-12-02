@@ -48,7 +48,7 @@ switch (cmd) {
     const list = flag("all") || !args.length ? R.loadRegistry().projects.map((p) => p.path) : args.map((a) => resolve(a));
     let bad = 0;
     for (const p of list) {
-      const r = R.upgrade(p, { force: flag("force") });
+      const r = R.upgrade(p, { force: flag("force"), overwriteDirty: flag("force") });
       console.log(`${r.ok ? "✓" : "✗"} ${p}  ${r.from || ""}${r.to && r.to !== r.from ? ` → ${r.to}` : ""}${r.ok ? "" : `\n  ${r.log.join("\n  ")}`}`);
       if (!r.ok) bad++;
     }

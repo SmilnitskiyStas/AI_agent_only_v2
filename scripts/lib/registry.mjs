@@ -1,8 +1,8 @@
 // Registry of projects that have the orchestrator installed + the operations the UI/CLI run on them.
 // The registry lives OUTSIDE every project (default ~/.agent-system/registry.json, override with
 // AGENT_SYSTEM_HOME) so it survives a project being deleted or moved. Nothing here commits or pushes.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -245,14 +245,15 @@ export function install(path, { profile, roles } = {}) {
   return { ok, log };
 }
 
-// Update one project to this library's version. Refuses when generated files have local edits.
-export function upgrade(path, { force = false } = {}) {
+// Update one project to this library's version. force = re-copy even when the version is the same;
+// overwriteDirty = also overwrite uncommitted edits in generated files (otherwise refused).
+export function upgrade(path, { force = false, overwriteDirty = false } = {}) {
   const p = norm(path);
   const log = [];
   const before = inspect(p);
   if (before.status === "missing" || before.status === "not-installed") return { ok: false, path: p, log: [`not an installed project (${before.status})`] };
   if (before.status === "current" && !force) return { ok: true, path: p, from: before.version, to: before.version, log: ["already up to date"] };
-  if (before.dirtyGenerated && !force) return { ok: false, path: p, from: before.version, log: [`generated files have uncommitted changes (${before.dirtyGenerated}) — commit or restore them first`] };
+  if (before.dirtyGenerated && !overwriteDirty) return { ok: false, path: p, from: before.version, log: [`generated files have uncommitted changes (${before.dirtyGenerated}) — commit or restore them first`] };
   const sync = join(p, ".agent-system", "scripts");
   const ok = run("vendor-into", join(ROOT, "scripts", "vendor-into.mjs"), [p], log)
     && run("sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], log)
@@ -260,7 +261,7 @@ export function upgrade(path, { force = false } = {}) {
   const after = inspect(p);
   let committed = false;
   // Opt-in: commits ONLY the generated orchestrator paths (commitGenerated), never anything else, never pushes.
-  if (ok && after.version !== before.version && after.git && loadSettings().autoCommit === "auto") {
+  if (ok && (after.version !== before.version || force) && after.git && loadSettings().autoCommit === "auto") {
     const c = commitGenerated(p);
     log.push("auto-commit generated files", ...c.log);
     committed = !!c.ok && !!c.files;
@@ -411,7 +412,7 @@ const VENDOR_LABELS = ["Перевірка проєкту та незакомі�
 const COMMIT_STEP = "Автокоміт згенерованих файлів";
 const NEW_LABELS = ["Створення папки та git init", "Встановлення файлів оркестратора", GEN, "Перевірка конфігурації", "Перший коміт"];
 const PROTOCOL_LABELS = ["Додавання маркерів у CLAUDE.md / AGENTS.md", GEN, "Увімкнення хука session-context"];
-const ROLES_LABELS = ["Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"];
+const ROLES_LABELS = [VENDOR_LABELS[0], "Оновлення копії бібліотеки в проєкті", "Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"];
 const COMMIT_LABELS =["Коміт згенерованих файлів оркестратора"];
 
 function touch(job) {
@@ -444,6 +445,35 @@ async function stepRun(job, i, last, label, script, args, emit) {
   return false;
 }
 
+const dirtyMessage = (n) => `є незакомічені зміни в згенерованих файлах (${n}) — спершу закомітьте їх («Дії» → «Закомітити оновлення») або відкотіть`;
+
+function copyTree(from, to) {
+  if (!statSync(from).isDirectory()) { mkdirSync(dirname(to), { recursive: true }); return copyFileSync(from, to); }
+  mkdirSync(to, { recursive: true });
+  for (const f of readdirSync(from)) copyTree(join(from, f), join(to, f));
+}
+
+// Copy of everything vendoring + sync-agents may write, so a failed job can put the project back.
+function snapshot(p, runtimes) {
+  const dir = mkdtempSync(join(tmpdir(), "agent-system-backup-"));
+  const paths = [...generatedPaths(runtimes), ".codex/hooks", ".codex/hooks.available.json", ".agents/skills", "AGENTS.md", "CLAUDE.md", ROLES_FILE];
+  for (const x of paths) if (existsSync(join(p, x))) copyTree(join(p, x), join(dir, x));
+  const drop = () => rmSync(dir, { recursive: true, force: true });
+  const restore = () => {
+    const errors = [];
+    for (const x of paths) {
+      try {
+        rmSync(join(p, x), { recursive: true, force: true });
+        if (existsSync(join(dir, x))) copyTree(join(dir, x), join(p, x));
+      } catch (e) { errors.push(`${x}: ${e.message}`); }
+    }
+    if (errors.length) return `не вдалося повністю відновити файли (копія збережена: ${dir})\n${errors.join("\n")}`;
+    drop();
+    return "зміни відкочено, проєкт лишився як був";
+  };
+  return { restore, drop };
+}
+
 // install (profile) / upgrade (force, autoCommit) of ONE project; steps base..base+4 (+5 with the auto-commit step).
 async function vendorFlow(job, base, p, { install = false, profile, roles = [], force = false, autoCommit = false }) {
   const last = base + (autoCommit ? 5 : 4);
@@ -464,7 +494,7 @@ async function vendorFlow(job, base, p, { install = false, profile, roles = [], 
       emit("already up to date");
       return finish({ ok: true, path: p, from: before.version, to: before.version });
     }
-    if (before.dirtyGenerated && !force) return fail(base, `generated files have uncommitted changes (${before.dirtyGenerated}) — commit or restore them first`, { path: p, from: before.version });
+    if (before.dirtyGenerated) return fail(base, dirtyMessage(before.dirtyGenerated), { path: p, from: before.version });
   }
   st(job, base, "done");
 
@@ -500,7 +530,7 @@ async function vendorFlow(job, base, p, { install = false, profile, roles = [], 
   const after = inspect(p);
   let committed = false;
   if (autoCommit) {
-    if (ok && after.version !== before.version && after.git) {
+    if (ok && (after.version !== before.version || force) && after.git) {
       st(job, last, "running");
       const c = await commitGeneratedAsync(p);
       emit(["auto-commit generated files", ...c.log].join("\n"));
@@ -571,32 +601,60 @@ async function newFlow(job, dir, { name, profile = "full", summary, roles = [] }
   job.results.push({ ok: r.status === 0, log: [out] });
 }
 
-// Change a project's roles: sync-agents --roles (writes new agent files, removes stale generated ones), then validate.
+// Change a project's roles: refresh the vendored library (an old copy may not know the chosen role, even with
+// an unchanged VERSION), sync-agents --roles (removes stale generated files), validate. All or nothing.
 async function rolesFlow(job, p, roles, autoCommit) {
   const log = [];
   const emit = (m) => { log.push(m); job.log.push(m); };
-  const last = autoCommit ? 3 : 2;
+  const last = autoCommit ? 5 : 4;
   const fail = (i, reason) => { st(job, i, "error", reason); skip(job, i + 1, last); emit(reason); job.results.push({ ok: false, path: p, log }); };
   if (!hasInstall(p)) return fail(0, "not an installed project");
   st(job, 0, "running");
-  const r = await spawnA(process.execPath, [join(p, ".agent-system", "scripts", "sync-agents.mjs"), "--project", p, "--roles", roles.length ? roles.join(",") : "none", ...targetArgs(p)]);
-  const out = r.out.trim();
-  emit(`$ sync-agents${out ? `\n${out}` : ""}`);
-  if (r.status !== 0) return fail(0, lastLine(out) || "sync-agents failed");
+  const before = inspect(p);
+  if (before.dirtyGenerated) return fail(0, dirtyMessage(before.dirtyGenerated));
+  const targets = targetArgs(p);
+  const backup = snapshot(p, before.runtimes);
   st(job, 0, "done");
-  const removed = out.split("\n").filter((l) => /^\s*- delete /.test(l)).length;
-  st(job, 1, "done", removed ? `${removed} файлів` : "нічого видаляти");
-  if (!await stepRun(job, 2, last, "validate-config", join(p, ".agent-system", "scripts", "validate-config.mjs"), ["--project", p, ...targetArgs(p)], emit)) { job.results.push({ ok: false, path: p, log }); return; }
+  const rollback = (i, reason) => { emit(backup.restore()); fail(i, reason); };
+  let at = 1;
+  try {
+    // a copy newer than this library is left alone: refreshing would downgrade it
+    if (before.status === "ahead") st(job, 1, "skipped", "копія в проєкті новіша за бібліотеку");
+    else {
+      st(job, 1, "running");
+      const vlog = [];
+      await vendorInto(p, { log: (m) => vlog.push(m) });
+      emit(`$ vendor-into\n${vlog.join("\n")}`);
+      st(job, 1, "done");
+    }
+    const scripts = join(p, ".agent-system", "scripts");
+    st(job, at = 2, "running");
+    const r = await spawnA(process.execPath, [join(scripts, "sync-agents.mjs"), "--project", p, "--roles", roles.length ? roles.join(",") : "none", ...targets]);
+    const out = r.out.trim();
+    emit(`$ sync-agents${out ? `\n${out}` : ""}`);
+    if (r.status !== 0) return rollback(2, lastLine(out) || "sync-agents failed");
+    st(job, 2, "done");
+    const removed = out.split("\n").filter((l) => /^\s*- delete /.test(l)).length;
+    st(job, 3, "done", removed ? `${removed} файлів` : "нічого видаляти");
+    at = 4;
+    if (!await stepRun(job, 4, last, "validate-config", join(scripts, "validate-config.mjs"), ["--project", p, ...targets], emit)) {
+      emit(backup.restore());
+      return job.results.push({ ok: false, path: p, log });
+    }
+  } catch (e) {
+    return rollback(at, String(e.message || e));
+  }
+  backup.drop();
   let committed = false;
   if (autoCommit) {
     if (inspect(p).git) {
-      st(job, 3, "running");
+      st(job, last, "running");
       const c = await commitGeneratedAsync(p);
       emit(["auto-commit generated files", ...c.log].join("\n"));
       committed = !!c.ok && !!c.files;
-      if (c.ok) st(job, 3, "done", c.files ? `${c.files} файлів` : "нічого комітити");
-      else st(job, 3, "error", lastLine(c.log.join("\n")) || "commit failed");
-    } else skip(job, 3, 3);
+      if (c.ok) st(job, last, "done", c.files ? `${c.files} файлів` : "нічого комітити");
+      else st(job, last, "error", lastLine(c.log.join("\n")) || "commit failed");
+    } else skip(job, last, last);
   }
   job.results.push({ ok: true, path: p, roles: roles.length ? roles : null, committed, log });
 }
