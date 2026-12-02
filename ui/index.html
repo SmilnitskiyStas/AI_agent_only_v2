@@ -9,9 +9,10 @@
   @media (prefers-color-scheme: dark) { :root { --bg:#12151c; --card:#1a1f2a; --ink:#e7eaf0; --mut:#98a2b3; --line:#2a3140; --acc:#6d8cff; --ok:#4cc38a; --warn:#f0a35e; --bad:#f08c82; } }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,Segoe UI,sans-serif; }
-  main { padding:24px 24px 120px; } /* нижній відступ — під фіксовані кнопки ліворуч унизу */
-  #side { position:fixed; left:16px; bottom:16px; z-index:10; display:flex; flex-direction:column; gap:8px; align-items:stretch; }
-  #side > button { box-shadow:0 2px 10px rgba(0,0,0,.18); text-align:left; }
+  /* меню — окрема колонка ліворуч, вміст ніколи не заходить під нього */
+  main { margin-left:200px; padding:24px; }
+  #side { position:fixed; top:0; bottom:0; left:0; width:200px; padding:16px; z-index:10; display:flex; flex-direction:column; justify-content:flex-end; gap:8px; align-items:stretch; background:var(--card); border-right:1px solid var(--line); }
+  #side > button { text-align:left; }
   h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:0 0 8px; }
   .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
   .mut { color:var(--mut); font-size:12px; word-break:break-all; }
@@ -60,8 +61,9 @@
   @media (prefers-reduced-motion: reduce) { .pfill { transition:none; } }
   .opt { display:flex; gap:8px; align-items:flex-start; color:var(--ink); font-size:14px; margin:6px 0; }
   .opt input { margin-top:3px; } .opt .mut { display:block; }
-  fieldset.roles { border:1px solid var(--line); border-radius:8px; margin:10px 0 0; padding:8px 12px; }
-  fieldset.roles legend { font-size:12px; color:var(--mut); padding:0 4px; }
+  details.roles { border:1px solid var(--line); border-radius:8px; margin:10px 0 0; padding:8px 12px; }
+  details.roles > summary { font-size:14px; color:var(--ink); }
+  details.roles > summary .rtotal { display:inline; margin-left:10px; font-weight:400; color:var(--mut); }
   .roles details { margin:2px 0 0; } .roles summary { cursor:pointer; color:var(--acc); font-size:12px; }
   .agents { display:grid; grid-auto-flow:column; grid-auto-columns:max-content; justify-content:start; gap:2px 28px; margin:4px 0 4px; padding:0 0 0 18px; overflow-x:auto; font-size:13px; }
   .roles > .opt { border-top:1px solid var(--line); padding-top:8px; margin:8px 0; }
@@ -178,7 +180,7 @@ async function loadRoles() { try { ROLES = await api("/api/roles"); } catch { RO
 // список агентів: не більше 5 у стовпчику, наступні стовпчики — праворуч
 const agentList = (ids) => el("ul", { className: "agents", style: `grid-template-rows:repeat(${Math.max(1, Math.min(5, ids.length))}, auto)` }, ids.map((a) => el("li", {}, a)));
 // initial: масив id ролей або null (= усі). Повертає { node, get() -> id[] }.
-function rolePicker(prefix, initial) {
+function rolePicker(prefix, initial, open = false) {
   if (!ROLES) return { node: el("div", { className: "mut" }, "Список ролей недоступний — буде використано повний набір (профіль full)."), get: () => undefined };
   const chosen = new Set(initial || ROLES.roles.map((r) => r.id));
   const total = el("div", { className: "rtotal", role: "status", "aria-live": "polite" });
@@ -188,7 +190,7 @@ function rolePicker(prefix, initial) {
     ROLES.roles.forEach((r) => { if (chosen.has(r.id)) r.agents.forEach((a) => ids.add(a)); });
     total.textContent = `Буде встановлено: ${ids.size} ${agentWord(ids.size)}` + (chosen.size ? ` (ролей: ${chosen.size})` : " — лише базовий набір");
   };
-  const fs = el("fieldset", { className: "roles" }, el("legend", {}, "Ролі агентів"));
+  const fs = el("details", { className: "roles", open }, el("summary", {}, el("strong", {}, "Ролі агентів"), total));
   fs.append(el("div", { className: "mut" }, "Базовий набір (завжди):"), agentList(ROLES.base));
   const setAll = (on) => { boxes.forEach((b) => { b.checked = on; on ? chosen.add(b.value) : chosen.delete(b.value); }); update(); };
   const all = el("button", { type: "button", textContent: "Усі ролі" }); all.onclick = () => setAll(true);
@@ -203,7 +205,7 @@ function rolePicker(prefix, initial) {
       el("label", { htmlFor: id, style: "margin:0;color:inherit;font-size:inherit" }, `${r.title} · ${r.agents.length} ${agentWord(r.agents.length)}`, r.description ? el("span", { className: "mut" }, r.description) : ""),
       el("details", {}, el("summary", {}, "агенти"), agentList(r.agents)))));
   }
-  fs.append(total); update();
+  update();
   return { node: fs, get: () => ROLES.roles.map((r) => r.id).filter((id) => chosen.has(id)) };
 }
 function rolesSummary(p) {
@@ -219,7 +221,7 @@ function mountPickers() {
   newPick = rolePicker("new"); $("newRoles").replaceChildren(newPick.node);
 }
 function openRoles(p) {
-  rolesFor = p; rolePick = rolePicker("pr", p.roles || null);
+  rolesFor = p; rolePick = rolePicker("pr", p.roles || null, true);
   $("rolesT").textContent = `Ролі проєкту ${p.name}`;
   $("rolesBody").replaceChildren(rolePick.node);
   $("rolesSave").disabled = !ROLES;
@@ -407,6 +409,7 @@ $("upgrade").onclick = () => {
 };
 // ---- Меню «Проєкти» (ліворуч унизу, над «Налаштування») ----
 function showPanel(id) {
+  openSettings(false);
   const p = $(id); p.classList.remove("hide"); p.scrollIntoView({ block: "nearest" });
   const f = p.querySelector("input"); if (f) f.focus();
 }
@@ -484,7 +487,7 @@ function renderSettings() {
 }
 async function openSettings(on) {
   $("projView").classList.toggle("hide", on); $("setView").classList.toggle("hide", !on);
-  $("side").classList.toggle("hide", on); $("refresh").classList.toggle("hide", on);
+  $("refresh").classList.toggle("hide", on);
   if (!on) return;
   setMsg("");
   try { setData = await api("/api/settings"); } catch (e) { setMsg("Помилка: " + e.message, true); }
