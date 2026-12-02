@@ -17,10 +17,11 @@
   .mut { color:var(--mut); font-size:12px; word-break:break-all; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:14px; }
   .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px; }
-  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:6px 12px; border-radius:8px; cursor:pointer; }
-  button:hover:not(:disabled) { border-color:var(--acc); } button:disabled { opacity:.45; cursor:default; }
-  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
-  button.link { border:0; background:none; color:var(--acc); padding:2px 4px; }
+  /* один стиль для всіх кнопок */
+  button { font:inherit; font-weight:500; border:1px solid var(--acc); background:color-mix(in srgb, var(--acc) 22%, var(--card)); color:var(--ink); padding:6px 12px; border-radius:8px; cursor:pointer; }
+  button:hover:not(:disabled) { background:color-mix(in srgb, var(--acc) 42%, var(--card)); }
+  button:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  button:disabled { opacity:.45; cursor:default; }
   input, select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
   input.wide { width:min(420px,100%); }
   table { width:100%; border-collapse:collapse; } th { text-align:left; color:var(--mut); font-weight:500; font-size:12px; }
@@ -55,6 +56,9 @@
   fieldset.roles { border:1px solid var(--line); border-radius:8px; margin:10px 0 0; padding:8px 12px; }
   fieldset.roles legend { font-size:12px; color:var(--mut); padding:0 4px; }
   .roles details { margin:2px 0 0; } .roles summary { cursor:pointer; color:var(--acc); font-size:12px; }
+  .agents { display:grid; grid-auto-flow:column; grid-auto-columns:max-content; justify-content:start; gap:2px 28px; margin:4px 0 4px; padding:0 0 0 18px; overflow-x:auto; font-size:13px; }
+  .roles > .opt { border-top:1px solid var(--line); padding-top:8px; margin:8px 0; }
+  .roles > div > button { margin:8px 8px 0 0; }
   .rtotal { font-weight:600; margin-top:6px; }
   code { font:12px ui-monospace,Consolas,monospace; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; }
 </style>
@@ -68,22 +72,22 @@
 
   <div id="projView">
 
-  <div id="appBanner" class="card banner hide"><span id="appBannerText"></span> <button class="primary" id="appUpdate">Оновити бібліотеку</button></div>
+  <div id="appBanner" class="card banner hide"><span id="appBannerText"></span> <button id="appUpdate">Оновити бібліотеку</button></div>
   <div id="banner" class="card banner hide"></div>
 
   <div class="bar">
-    <button class="primary" id="upgrade" disabled>Оновити вибрані</button>
+    <button id="upgrade" disabled>Оновити вибрані</button>
     <button id="pickOld">Вибрати застарілі</button>
   </div>
 
   <div class="card hide" id="scanP">
-    <button type="button" class="link" data-close="scanP" style="float:right">Закрити</button>
+    <button type="button" data-close="scanP" style="float:right">Закрити</button>
     <h2>Знайти проєкти з оркестратором</h2>
     <div class="grid"><div><label>Папка для пошуку (до 3 рівнів углиб)</label><input class="wide" id="scanDir" placeholder="C:\Users\...\source"></div><div><button id="scanGo">Шукати</button></div></div>
     <div id="scanRes"></div>
   </div>
   <div class="card hide" id="addP">
-    <button type="button" class="link" data-close="addP" style="float:right">Закрити</button>
+    <button type="button" data-close="addP" style="float:right">Закрити</button>
     <h2>Встановити оркестратор в існуючий проєкт</h2>
     <div class="grid"><div><label>Шлях до папки проєкту</label><input class="wide" id="addDir"></div>
     <div><button id="addGo">Встановити</button></div></div>
@@ -91,7 +95,7 @@
     <div class="mut">Створює .agent-system, .claude, .codex. Нічого не комітить і не публікує.</div>
   </div>
   <div class="card hide" id="newP">
-    <button type="button" class="link" data-close="newP" style="float:right">Закрити</button>
+    <button type="button" data-close="newP" style="float:right">Закрити</button>
     <h2>Новий проєкт (порожня папка)</h2>
     <div class="grid"><div><label>Шлях до нової папки</label><input class="wide" id="newDir"></div>
     <div><label>Назва</label><input id="newName"></div>
@@ -103,7 +107,7 @@
   <div class="card hide" id="rolesP">
     <h2 id="rolesT">Ролі</h2>
     <div id="rolesBody"></div>
-    <div class="bar"><button class="primary" id="rolesSave">Зберегти</button><button id="rolesCancel">Скасувати</button></div>
+    <div class="bar"><button id="rolesSave">Зберегти</button><button id="rolesCancel">Скасувати</button></div>
   </div>
 
   <div class="card hide" id="jobC" aria-live="polite">
@@ -119,7 +123,7 @@
       <thead><tr><th></th><th>Проєкт</th><th>Версія</th><th>Статус</th><th>Runtime</th><th>Протокол старту</th><th>Git</th><th aria-label="Дії"></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <div id="empty" class="mut hide">Список порожній. Відкрийте меню «Проєкти» ліворуч унизу: «Знайти проєкти…» або «Встановити в проєкт…».</div>
+    <div id="empty" class="mut hide">Список порожній. Відкрийте меню «Проєкти» ліворуч унизу: «Знайти проєкти» або «Встановити в проєкт».</div>
   </div>
 
   <div class="card hide" id="notes"><h2 id="notesT"></h2><pre id="notesB"></pre></div>
@@ -166,6 +170,8 @@ function protoCell(p) {
 let ROLES = null; // {base:[], roles:[{id,title,description,agents}]}; null = /api/roles недоступний
 const agentWord = (n) => (n % 10 === 1 && n % 100 !== 11) ? "агент" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? "агенти" : "агентів";
 async function loadRoles() { try { ROLES = await api("/api/roles"); } catch { ROLES = null; } }
+// список агентів: не більше 5 у стовпчику, наступні стовпчики — праворуч
+const agentList = (ids) => el("ul", { className: "agents", style: `grid-template-rows:repeat(${Math.max(1, Math.min(5, ids.length))}, auto)` }, ids.map((a) => el("li", {}, a)));
 // initial: масив id ролей або null (= усі). Повертає { node, get() -> id[] }.
 function rolePicker(prefix, initial) {
   if (!ROLES) return { node: el("div", { className: "mut" }, "Список ролей недоступний — буде використано повний набір (профіль full)."), get: () => undefined };
@@ -178,10 +184,10 @@ function rolePicker(prefix, initial) {
     total.textContent = `Буде встановлено: ${ids.size} ${agentWord(ids.size)}` + (chosen.size ? ` (ролей: ${chosen.size})` : " — лише базовий набір");
   };
   const fs = el("fieldset", { className: "roles" }, el("legend", {}, "Ролі агентів"));
-  fs.append(el("div", { className: "mut", style: "word-break:normal" }, `Базовий набір (завжди): ${ROLES.base.join(", ") || "—"}`));
+  fs.append(el("div", { className: "mut" }, "Базовий набір (завжди):"), agentList(ROLES.base));
   const setAll = (on) => { boxes.forEach((b) => { b.checked = on; on ? chosen.add(b.value) : chosen.delete(b.value); }); update(); };
-  const all = el("button", { type: "button", className: "link", textContent: "Усі ролі" }); all.onclick = () => setAll(true);
-  const none = el("button", { type: "button", className: "link", textContent: "Жодної (лише базовий набір)" }); none.onclick = () => setAll(false);
+  const all = el("button", { type: "button", textContent: "Усі ролі" }); all.onclick = () => setAll(true);
+  const none = el("button", { type: "button", textContent: "Жодної (лише базовий набір)" }); none.onclick = () => setAll(false);
   fs.append(el("div", {}, all, none));
   for (const r of ROLES.roles) {
     const id = `${prefix}-${r.id}`;
@@ -190,7 +196,7 @@ function rolePicker(prefix, initial) {
     boxes.push(cb);
     fs.append(el("div", { className: "opt" }, cb, el("div", {},
       el("label", { htmlFor: id, style: "margin:0;color:inherit;font-size:inherit" }, `${r.title} · ${r.agents.length} ${agentWord(r.agents.length)}`, r.description ? el("span", { className: "mut" }, r.description) : ""),
-      el("details", {}, el("summary", {}, "агенти"), el("div", { className: "mut", style: "word-break:normal" }, r.agents.join(", "))))));
+      el("details", {}, el("summary", {}, "агенти"), agentList(r.agents)))));
   }
   fs.append(total); update();
   return { node: fs, get: () => ROLES.roles.map((r) => r.id).filter((id) => chosen.has(id)) };
@@ -297,7 +303,7 @@ function render() {
     const warn = p.dirtyGenerated ? el("div", { className: "mut", style: "color:var(--warn);word-break:normal" }, `⚠ незакомічені зміни в згенерованих файлах (${p.dirtyGenerated}) — оновлення зупиниться. Зазвичай це результат попереднього оновлення; див. «Дії» → «закомітити оновлення».`) : "";
     // "absent" (файлу немає) увімкнення пропускає, тому сам по собі посилання не показує
     const canEnable = installed && ([p.protocol?.claude, p.protocol?.codex].some((v) => v === "none" || v === "markers") || !p.sessionHook);
-    const proto = canEnable ? el("button", { className: "link", textContent: "увімкнути протокол" }) : "";
+    const proto = canEnable ? el("button", { textContent: "увімкнути протокол" }) : "";
     if (proto) proto.onclick = () => action(`Увімкнути протокол старту в ${p.name}? Додасть маркери в CLAUDE.md/AGENTS.md і хук session-context (нічого не комітить).`, "/api/protocol", { path: p.path });
     const menuItems = [
       installed && { text: "Ролі", run: () => openRoles(p) },
@@ -400,9 +406,9 @@ function showPanel(id) {
   const f = p.querySelector("input"); if (f) f.focus();
 }
 const [projBtn, projMenu] = actionsMenu("projMenu", "проєктів", [
-  { text: "Знайти проєкти…", run: () => showPanel("scanP") },
-  { text: "Встановити в проєкт…", run: () => showPanel("addP") },
-  { text: "Новий проєкт…", run: () => showPanel("newP") },
+  { text: "Знайти проєкти", run: () => showPanel("scanP") },
+  { text: "Встановити в проєкт", run: () => showPanel("addP") },
+  { text: "Новий проєкт", run: () => showPanel("newP") },
 ], 0, "Проєкти ▾");
 projBtn.setAttribute("aria-label", "Проєкти: знайти, встановити, створити");
 $("side").prepend(projBtn); $("side").append(projMenu);
@@ -412,7 +418,7 @@ $("scanGo").onclick = async () => {
   if (!r.found.length) return box.append(el("div", { className: "mut" }, "Нічого не знайдено."));
   const fresh = r.found.filter((f) => !f.registered);
   box.append(el("pre", {}, r.found.map((f) => `${f.registered ? "✓ уже в списку" : "+ нове        "}  ${f.path}`).join("\n")));
-  if (fresh.length) { const b = el("button", { className: "primary", textContent: `Додати знайдені (${fresh.length})` }); b.onclick = () => action("", "/api/register", { paths: fresh.map((f) => f.path) }).then(() => box.replaceChildren()); box.append(b); }
+  if (fresh.length) { const b = el("button", { textContent: `Додати знайдені (${fresh.length})` }); b.onclick = () => action("", "/api/register", { paths: fresh.map((f) => f.path) }).then(() => box.replaceChildren()); box.append(b); }
 };
 $("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), ...pickBody(addPick) });
 $("newGo").onclick = () => action(`Створити новий проєкт у ${$("newDir").value}?`, "/api/new", { dir: $("newDir").value.trim(), name: $("newName").value.trim() || undefined, ...pickBody(newPick) });
