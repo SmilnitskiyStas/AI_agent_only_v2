@@ -9,8 +9,9 @@
   @media (prefers-color-scheme: dark) { :root { --bg:#12151c; --card:#1a1f2a; --ink:#e7eaf0; --mut:#98a2b3; --line:#2a3140; --acc:#6d8cff; --ok:#4cc38a; --warn:#f0a35e; --bad:#f08c82; } }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,Segoe UI,sans-serif; }
-  main { padding:24px 24px 72px; } /* нижній відступ — під фіксовану кнопку «Налаштування» */
-  #settingsBtn { position:fixed; left:16px; bottom:16px; z-index:10; box-shadow:0 2px 10px rgba(0,0,0,.18); }
+  main { padding:24px 24px 120px; } /* нижній відступ — під фіксовані кнопки ліворуч унизу */
+  #side { position:fixed; left:16px; bottom:16px; z-index:10; display:flex; flex-direction:column; gap:8px; align-items:stretch; }
+  #side > button { box-shadow:0 2px 10px rgba(0,0,0,.18); text-align:left; }
   h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:0 0 8px; }
   .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
   .mut { color:var(--mut); font-size:12px; word-break:break-all; }
@@ -73,18 +74,16 @@
   <div class="bar">
     <button class="primary" id="upgrade" disabled>Оновити вибрані</button>
     <button id="pickOld">Вибрати застарілі</button>
-    <span style="flex:1"></span>
-    <button data-panel="scanP">Знайти проєкти…</button>
-    <button data-panel="addP">Встановити в проєкт…</button>
-    <button data-panel="newP">Новий проєкт…</button>
   </div>
 
   <div class="card hide" id="scanP">
+    <button type="button" class="link" data-close="scanP" style="float:right">Закрити</button>
     <h2>Знайти проєкти з оркестратором</h2>
     <div class="grid"><div><label>Папка для пошуку (до 3 рівнів углиб)</label><input class="wide" id="scanDir" placeholder="C:\Users\...\source"></div><div><button id="scanGo">Шукати</button></div></div>
     <div id="scanRes"></div>
   </div>
   <div class="card hide" id="addP">
+    <button type="button" class="link" data-close="addP" style="float:right">Закрити</button>
     <h2>Встановити оркестратор в існуючий проєкт</h2>
     <div class="grid"><div><label>Шлях до папки проєкту</label><input class="wide" id="addDir"></div>
     <div><button id="addGo">Встановити</button></div></div>
@@ -92,6 +91,7 @@
     <div class="mut">Створює .agent-system, .claude, .codex. Нічого не комітить і не публікує.</div>
   </div>
   <div class="card hide" id="newP">
+    <button type="button" class="link" data-close="newP" style="float:right">Закрити</button>
     <h2>Новий проєкт (порожня папка)</h2>
     <div class="grid"><div><label>Шлях до нової папки</label><input class="wide" id="newDir"></div>
     <div><label>Назва</label><input id="newName"></div>
@@ -119,7 +119,7 @@
       <thead><tr><th></th><th>Проєкт</th><th>Версія</th><th>Статус</th><th>Runtime</th><th>Протокол старту</th><th>Git</th><th aria-label="Дії"></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <div id="empty" class="mut hide">Список порожній. Натисніть «Знайти проєкти…» або «Встановити в проєкт…».</div>
+    <div id="empty" class="mut hide">Список порожній. Відкрийте меню «Проєкти» ліворуч унизу: «Знайти проєкти…» або «Встановити в проєкт…».</div>
   </div>
 
   <div class="card hide" id="notes"><h2 id="notesT"></h2><pre id="notesB"></pre></div>
@@ -131,7 +131,7 @@
     <div id="setBody"></div>
   </div>
 </main>
-<button id="settingsBtn">Налаштування</button>
+<nav id="side" aria-label="Головне меню"><button id="settingsBtn">Налаштування</button></nav>
 <script>
 const TOKEN = "__TOKEN__";
 const $ = (id) => document.getElementById(id);
@@ -235,8 +235,8 @@ const replaceOpenMenu = () => { const m = document.querySelector(".menu:popover-
 addEventListener("resize", replaceOpenMenu);
 addEventListener("scroll", replaceOpenMenu, true);
 // items: [{ text, run, danger }]; danger відокремлюється лінією. Повертає [кнопка, меню].
-function actionsMenu(id, label, items, count) {
-  const btn = el("button", { type: "button", id: id + "-btn" }, "Дії ▾", count ? el("span", { className: "badge outdated", style: "margin-left:6px", textContent: count }) : "");
+function actionsMenu(id, label, items, count, text = "Дії ▾") {
+  const btn = el("button", { type: "button", id: id + "-btn" }, text, count ? el("span", { className: "badge outdated", style: "margin-left:6px", textContent: count }) : "");
   const menu = el("div", { id, className: "menu", popover: "auto", role: "menu" });
   const hint = count ? `незакомічені згенеровані файли: ${count}` : "";
   btn.setAttribute("aria-label", `Дії для ${label}` + (hint ? `, ${hint}` : ""));
@@ -321,7 +321,7 @@ function render() {
 let busy = false;
 function sync() {
   $("upgrade").disabled = !selected.size; $("upgrade").textContent = selected.size ? `Оновити вибрані (${selected.size})` : "Оновити вибрані";
-  if (busy) document.querySelectorAll("#projView button").forEach((b) => { if (b.id !== "logToggle") b.disabled = true; });
+  if (busy) document.querySelectorAll("#projView button, #projMenu-btn").forEach((b) => { if (b.id !== "logToggle") b.disabled = true; });
 }
 
 async function load() { S = await api("/api/state"); for (const p of [...selected]) if (!S.projects.some((x) => x.path === p)) selected.delete(p); render(); }
@@ -367,7 +367,7 @@ async function runJob(kind, params) {
   });
   busy = false;
   $("jobClose").classList.remove("hide");
-  document.querySelectorAll("#projView button").forEach((b) => b.disabled = false);
+  document.querySelectorAll("#projView button, #projMenu-btn").forEach((b) => b.disabled = false);
   try { await load(); } catch (e) { log(String(e)); }
   checkApp();
   const results = (j.results || []).map((x) => ({ ...x, log: x.log || [] }));
@@ -388,12 +388,24 @@ async function showNotes(p) {
 }
 
 $("refresh").onclick = load;
+document.querySelectorAll("[data-close]").forEach((b) => b.onclick = () => $(b.dataset.close).classList.add("hide"));
 $("pickOld").onclick = () => { selected.clear(); S.projects.filter((p) => p.status === "outdated").forEach((p) => selected.add(p.path)); render(); };
 $("upgrade").onclick = () => {
   const list = S.projects.filter((p) => selected.has(p.path));
   action(`Оновити до v${S.library.version}:\n${list.map((p) => `• ${p.name} (${p.version})`).join("\n")}\n\nФайли оновляться в робочому дереві. Нічого не комітиться й не публікується.`, "/api/upgrade", { paths: list.map((p) => p.path) });
 };
-document.querySelectorAll("[data-panel]").forEach((b) => b.onclick = () => $(b.dataset.panel).classList.toggle("hide"));
+// ---- Меню «Проєкти» (ліворуч унизу, над «Налаштування») ----
+function showPanel(id) {
+  const p = $(id); p.classList.remove("hide"); p.scrollIntoView({ block: "nearest" });
+  const f = p.querySelector("input"); if (f) f.focus();
+}
+const [projBtn, projMenu] = actionsMenu("projMenu", "проєктів", [
+  { text: "Знайти проєкти…", run: () => showPanel("scanP") },
+  { text: "Встановити в проєкт…", run: () => showPanel("addP") },
+  { text: "Новий проєкт…", run: () => showPanel("newP") },
+], 0, "Проєкти ▾");
+projBtn.setAttribute("aria-label", "Проєкти: знайти, встановити, створити");
+$("side").prepend(projBtn); $("side").append(projMenu);
 $("scanGo").onclick = async () => {
   const r = await api("/api/scan", { dir: $("scanDir").value.trim() });
   const box = $("scanRes"); box.replaceChildren();
@@ -461,7 +473,7 @@ function renderSettings() {
 }
 async function openSettings(on) {
   $("projView").classList.toggle("hide", on); $("setView").classList.toggle("hide", !on);
-  $("settingsBtn").classList.toggle("hide", on); $("refresh").classList.toggle("hide", on);
+  $("side").classList.toggle("hide", on); $("refresh").classList.toggle("hide", on);
   if (!on) return;
   setMsg("");
   try { setData = await api("/api/settings"); } catch (e) { setMsg("Помилка: " + e.message, true); }

@@ -10,6 +10,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
+- UI: «Знайти / Встановити / Новий проєкт» об'єднано в меню «Проєкти» ліворуч унизу, над «Налаштування».
 - App UI: content fills the window width; «Налаштування» is fixed in the bottom-left corner; per-project row actions moved into a keyboard-accessible «Дії» menu (badge when generated files are uncommitted); «увімкнути протокол» appears only when there is something to enable.
 - Roles: pick agents by role instead of a profile. `roles/roles.yaml` (base + developer / mobile / designer / marketer / seo), `sync-agents --roles a,b` (remembered in `.ai/agent-roles`, wins over `.ai/agent-profile`; `--roles none` clears; an explicit `--profile` drops them), `new-project --roles`, API `GET /api/roles`, `roles` on install/new, job kind `roles`, and `roles`/`profile` in each project of `/api/state`. Dropping a role removes the stale generated agent files for Claude and Codex; upgrades keep the roles.
 - App: the event log (Журнал) can be collapsed/expanded with a button; the choice is remembered.
