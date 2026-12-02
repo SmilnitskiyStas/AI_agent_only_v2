@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { spawn, execFile } from "node:child_process";
 import { ROOT } from "./lib/core.mjs";
 import * as R from "./lib/registry.mjs";
+import * as C from "./lib/custom.mjs";
 import { libraryInfo, compareSemver } from "./lib/version.mjs";
 
 const PAGE = join(ROOT, "ui", "index.html");
@@ -54,7 +55,18 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
         const job = R.getJob(decodeURIComponent(url.pathname.slice("/api/jobs/".length)));
         return job ? send(res, 200, job) : send(res, 404, { error: "unknown job" });
       }
+      if (req.method === "GET" && url.pathname.startsWith("/api/custom-agents/")) {
+        const agent = C.getCustom(decodeURIComponent(url.pathname.slice("/api/custom-agents/".length)));
+        return agent ? send(res, 200, agent) : send(res, 404, { error: "unknown custom agent" });
+      }
       switch (`${req.method} ${url.pathname}`) {
+        case "GET /api/custom-agents": return send(res, 200, { agents: C.listCustom() });
+        case "POST /api/custom-agents": {
+          try { return send(res, 200, { ok: true, agent: C.saveCustom(b) }); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
+        }
+        case "POST /api/custom-agents/delete": {
+          try { C.deleteCustom(b.id); return send(res, 200, { ok: true }); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
+        }
         case "GET /api/state": return send(res, 200, R.state());
         case "GET /api/check": { const r = await cli(["check", "--json"]); try { return send(res, 200, JSON.parse(r.out)); } catch { return send(res, 200, { error: "check failed" }); } }
         case "POST /api/self-update": { const r = await cli(["self-update"]); return send(res, 200, { ok: r.code === 0, log: [r.out + r.err] }); }

@@ -10,6 +10,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
+- Власні агенти: кнопка «Додати агента» (проста форма), редагування й видалення в «Налаштуваннях»; зберігаються в `~/.agent-system/custom/`, копіюються в проєкт під час встановлення / перевстановлення / зміни ролей (категорія `custom`, можна створити власну роль); API `/api/custom-agents`. Таблиця проєктів, форми й каталог агентів адаптуються до малого вікна без горизонтального скролу.
 - Fix: зміна ролей спершу оновлює копію бібліотеки в проєкті (роль, новіша за копію, більше не дає «unknown role»), відмовляє за незакомічених згенерованих файлів і відкочує зміни при помилці; нова дія «Перевстановити файли оркестратора»; `force` в API/задачах більше не обходить захист незакомічених змін (CLI `upgrade --force` — без змін).
 - Агенти для відео та фото (`agents/media/`: video-scriptwriter, storyboard-artist, video-editor, photo-art-director, media-prompt-engineer), 6 skills (`skills/video|photo|media`), роль і набір «Відео та фото» (`--roles media`).
 - Roles: «Налаштування» shows a catalog of roles and agents (description, skills, model tier, handoffs); the role picker has one-click presets (`presets:` in `roles/roles.yaml`) and a preview of what gets installed; `GET /api/roles` adds `presets` and `agents`; fix: «Лише базовий набір» now installs only the base set (`--roles base`) instead of every agent.

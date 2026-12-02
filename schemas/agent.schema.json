@@ -27,7 +27,8 @@
         "engineering",
         "product",
         "documentation",
-        "media"
+        "media",
+        "custom"
       ]
     },
     "version": {

@@ -9,10 +9,11 @@ import { randomBytes } from "node:crypto";
 import { ROOT, loadAgents } from "./core.mjs";
 import { vendorInto } from "./vendor.mjs";
 import { loadRoles, resolveRoles, projectRoles } from "./roles.mjs";
+import { homeDir, homeSet, catalogRoles } from "./custom.mjs";
 import { libraryInfo, compareSemver, latestRemoteVersion, REPO_URL } from "./version.mjs";
 import { GENERATED_PATHS, changelogBetween } from "../update-agent-system.mjs";
 
-export const registryFile = () => join(process.env.AGENT_SYSTEM_HOME || join(homedir(), ".agent-system"), "registry.json");
+export const registryFile = () => join(homeDir(), "registry.json");
 const norm = (p) => resolve(p);
 const same = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();
 
@@ -128,31 +129,35 @@ export function inspect(path, latest = libraryInfo().version) {
 
 // Roles + presets + what each library agent brings, read from the same sources sync-agents uses.
 export function rolesCatalog() {
+  let custom = { agents: [], roles: {} }, customError;
+  try { custom = homeSet(); } catch (e) { customError = e.message; } // built-ins stay usable
+  const own = new Set(custom.agents.map((a) => a.id));
   const agents = {};
-  for (const { data: d } of loadAgents().agents) {
+  for (const { data: d } of [...loadAgents().agents, ...custom.agents]) {
     agents[d.id] = {
       description: d.summary,
       skills: [...new Set([...(d.skills || []), ...(d.preload_skills || [])])],
       model: d.default_model_tier,
       ...(d.runtime_hints?.effort && { effort: d.runtime_hints.effort }),
       ...(d.handoff_targets?.length && { handoffs: d.handoff_targets }),
+      ...(own.has(d.id) && { custom: true }),
     };
   }
-  return { ...loadRoles(), agents };
+  return { ...loadRoles(custom), agents, ...(customError && { customError }) };
 }
 
 // Validates a roles param (array of ids). Returns the cleaned array; throws on unknown ids.
 function checkRoles(roles) {
   if (roles === undefined || roles === null) return [];
   if (!Array.isArray(roles) || !roles.every(isStr)) throw new Error("roles must be an array of role ids");
-  resolveRoles(roles);
+  resolveRoles(roles, catalogRoles());
   return roles;
 }
 
 // sync-agents roster args: roles (if any) take precedence over the profile.
 const rosterArgs = (roles, profile) => (roles.length ? ["--roles", roles.join(",")] : profile ? ["--profile", profile] : []);
 
-export const settingsFile = () => join(process.env.AGENT_SYSTEM_HOME || join(homedir(), ".agent-system"), "settings.json");
+export const settingsFile = () => join(homeDir(), "settings.json");
 const DEFAULT_SETTINGS = { autoCommit: "manual" };
 
 export function loadSettings() {

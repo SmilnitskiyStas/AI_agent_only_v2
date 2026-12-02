@@ -8,7 +8,8 @@ function stripComment(line) {
   let inS = false, inD = false;
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
-    if (c === "'" && !inD) inS = !inS;
+    if (c === "\\" && inD) i++;
+    else if (c === "'" && !inD) inS = !inS;
     else if (c === '"' && !inS) inD = !inD;
     else if (c === "#" && !inS && !inD && (i === 0 || line[i - 1] === " " || line[i - 1] === "\t")) {
       return line.slice(0, i);
@@ -24,7 +25,11 @@ function parseScalar(raw) {
   if (s === "false") return false;
   if (/^-?\d+$/.test(s)) return parseInt(s, 10);
   if (/^-?\d+\.\d+$/.test(s)) return parseFloat(s);
-  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+  // double-quoted strings written with JSON escapes round-trip; anything else is taken literally
+  if (s.length > 1 && s.startsWith('"') && s.endsWith('"')) {
+    try { return JSON.parse(s); } catch { return s.slice(1, -1); }
+  }
+  if (s.startsWith("'") && s.endsWith("'")) {
     return s.slice(1, -1);
   }
   if (s.startsWith("[") && s.endsWith("]")) {
@@ -143,7 +148,7 @@ function dumpScalar(v) {
   if (v === null || v === undefined) return "";
   if (typeof v === "boolean" || typeof v === "number") return String(v);
   const s = String(v);
-  if (s === "" || /^[\s]|[\s]$/.test(s) || /[:#]/.test(s) && !/^[A-Za-z0-9 ,._/-]+$/.test(s)) {
+  if (s === "" || /^[\s]|[\s]$/.test(s) || /^["'\[\]{}&*!|>%@`#,?-]/.test(s) ||/[:#]/.test(s) && !/^[A-Za-z0-9 ,._/-]+$/.test(s)) {
     return JSON.stringify(s);
   }
   return s;

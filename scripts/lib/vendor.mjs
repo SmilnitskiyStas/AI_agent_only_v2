@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { ROOT } from "./core.mjs";
 import { libraryInfo } from "./version.mjs";
+import { collectForVendor, writeVendored } from "./custom.mjs";
 
 const DIRS = ["agents", "skills", "workflow", "schemas", "templates", "adapters", "scripts", "profiles", "roles", "hooks"];
 const FILES = ["VERSION", "CHANGELOG.md", "MIGRATION.md", "AGENTS.template.md", "CLAUDE.template.md"];
@@ -22,7 +23,8 @@ export async function vendorInto(proj, { dry = false, onProgress = () => {}, log
   let n = 0;
   for (const d of DIRS) {
     if (!existsSync(join(ROOT, d))) continue;
-    const fs = filesIn(join(ROOT, d));
+    // custom agents come from collectForVendor, never from whatever copy we are vendoring from
+    const fs = filesIn(join(ROOT, d)).filter((f) => !((d === "agents" && /^custom[\\/]/.test(f)) || (d === "roles" && f === "custom.yaml")));
     n += fs.length;
     for (const f of fs) list.push(join(d, f));
   }
@@ -33,6 +35,8 @@ export async function vendorInto(proj, { dry = false, onProgress = () => {}, log
   log(`${dry ? "Would vendor" : "Vendoring"} ${n} file(s) from ${ROOT}\n  into ${dest}`);
   if (isDirty) log("⚠ the library working tree has uncommitted changes — the vendored copy will not match any commit", "warn");
   if (dry) return { dry: true, total, dest };
+  // read before anything is removed: a broken custom file must leave the project untouched
+  const custom = collectForVendor(proj, (m) => log(`⚠ ${m}`, "warn"));
 
   onProgress({ phase: "remove", label: "Видалення старих файлів", done: 0, total });
   await tick();
@@ -46,6 +50,9 @@ export async function vendorInto(proj, { dry = false, onProgress = () => {}, log
     if (i % 10 === 9) await tick();
   }
   if (!total) onProgress({ phase: "copy", label: "Копіювання файлів", done: 0, total });
+
+  writeVendored(dest, custom);
+  if (custom.agents.length) log(`+ ${custom.agents.length} custom agent(s): ${custom.agents.map((a) => a.id).join(", ")}`);
 
   onProgress({ phase: "stamp", label: "Запис версії", done: total, total });
   const vendoredOn = new Date().toISOString().slice(0, 10);

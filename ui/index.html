@@ -28,16 +28,41 @@
   button.danger:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 34%, var(--card)); }
   button.danger:focus-visible { outline-color:var(--bad); }
   /* поля вводу мають бути помітні в обох темах: контрастна рамка */
-  input, select { font:inherit; padding:6px 8px; border:1px solid color-mix(in srgb, var(--ink) 45%, var(--card)); border-radius:8px; background:var(--bg); color:var(--ink); }
-  input:hover:not(:disabled), select:hover:not(:disabled) { border-color:var(--acc); }
-  input:focus-visible, select:focus-visible { outline:2px solid var(--acc); outline-offset:1px; border-color:var(--acc); }
+  input, select, textarea { font:inherit; padding:6px 8px; border:1px solid color-mix(in srgb, var(--ink) 45%, var(--card)); border-radius:8px; background:var(--bg); color:var(--ink); }
+  input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) { border-color:var(--acc); }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--acc); outline-offset:1px; border-color:var(--acc); }
   input::placeholder { color:var(--mut); }
   input.wide { width:min(420px,100%); }
+  textarea { width:100%; resize:vertical; }
+  .form { display:flex; flex-direction:column; gap:10px; max-width:640px; }
+  .form input:not([type="checkbox"]), .form select { width:100%; }
+  fieldset { border:1px solid var(--line); border-radius:8px; margin:0; padding:8px 12px; min-width:0; }
   table { width:100%; border-collapse:collapse; } th { text-align:left; color:var(--mut); font-weight:500; font-size:12px; }
   th, td { padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; } tr:last-child td { border-bottom:0; }
   #projT .path { word-break:normal; overflow-wrap:anywhere; }
-  /* на широкому вікні службові колонки стискаються по вмісту, решта ширини — проєкту */
-  @media (min-width:1100px) { #projT th:not(:nth-child(2)), #projT td:not(:nth-child(2)) { width:1%; white-space:nowrap; padding-left:10px; padding-right:10px; } }
+  /* ширина таблиці залежить від картки (бічна колонка забирає 200px), тому container query, а не media */
+  #projCard { container-type:inline-size; }
+  #projT th:nth-child(1), #projT td:nth-child(1), #projT th:nth-child(3), #projT td:nth-child(3), #projT th:nth-child(4), #projT td:nth-child(4), #projT th:nth-child(8), #projT td:nth-child(8) { width:1%; white-space:nowrap; }
+  #projT td:nth-child(5) { width:70px; }
+  #projT td:nth-child(6) { width:170px; }
+  #projT td:nth-child(7) { width:140px; overflow-wrap:anywhere; }
+  /* вузька картка: кожен проєкт — блок, другорядні дані з підписами під назвою */
+  @container (max-width:899px) {
+    #projT, #projT tbody { display:block; }
+    #projT thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    #projT tr { display:grid; grid-template-columns:auto repeat(6, minmax(0,1fr)) auto; column-gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+    #projT tr:last-child { border-bottom:0; }
+    #projT tr td:nth-child(n) { display:block; width:auto; min-width:0; border:0; padding:3px 0; overflow-wrap:anywhere; }
+    #projT tr td:nth-child(1) { grid-area:1 / 1; }
+    #projT tr td:nth-child(2) { grid-area:1 / 2 / 2 / 8; }
+    #projT tr td:nth-child(8) { grid-area:1 / 8; }
+    #projT tr td:nth-child(3) { grid-area:2 / 2 / 3 / 4; }
+    #projT tr td:nth-child(4) { grid-area:2 / 4 / 3 / 6; }
+    #projT tr td:nth-child(5) { grid-area:2 / 6 / 3 / 9; }
+    #projT tr td:nth-child(6) { grid-area:3 / 2 / 4 / 6; }
+    #projT tr td:nth-child(7) { grid-area:3 / 6 / 4 / 9; }
+    #projT td[data-label]::before { content:attr(data-label); display:block; color:var(--mut); font-size:11px; }
+  }
   .menu { position:fixed; inset:auto; margin:0; padding:4px; min-width:220px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 24px rgba(0,0,0,.25); }
   .menu button { display:block; width:100%; text-align:left; margin:4px 0; }
   .menu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
@@ -47,7 +72,9 @@
   .banner { background:#fff6e5; border:1px solid #f1c27d; color:#7a4a00; } @media (prefers-color-scheme: dark) { .banner { background:#2b2112; border-color:#6b4c1c; color:#f0c58a; } }
   pre { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; max-height:320px; overflow:auto; font-size:12px; margin:8px 0 0; }
   .grid { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; }
+  .grid > div { min-width:0; max-width:100%; }
   .grid input.wide { width:420px; max-width:100%; }
+  #setBody td { overflow-wrap:anywhere; }
   label { display:block; font-size:12px; color:var(--mut); margin-bottom:2px; }
   .hide { display:none; }
   #jobC { position:sticky; top:8px; z-index:5; box-shadow:0 2px 10px rgba(0,0,0,.12); }
@@ -71,6 +98,11 @@
   button[aria-pressed="true"] { background:color-mix(in srgb, var(--acc) 55%, var(--card)); box-shadow:inset 0 0 0 2px var(--acc); font-weight:700; }
   .agents.catalog { grid-auto-columns:300px; gap:12px 28px; }
   .catalog .mut { word-break:normal; overflow-wrap:anywhere; }
+  .catalog li { overflow-wrap:anywhere; }
+  /* вузьке вікно: списки агентів переносяться в рядки замість горизонтального скролу */
+  @media (max-width:1100px) {
+    .agents, .agents.catalog { grid-auto-flow:row; grid-template-columns:repeat(auto-fill, minmax(min(220px,100%), 1fr)); grid-template-rows:none !important; grid-auto-columns:auto; }
+  }
   .rtotal { font-weight:600; margin-top:6px; }
   code { font:12px ui-monospace,Consolas,monospace; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; }
 </style>
@@ -114,6 +146,28 @@
     <div class="bar"><button id="newGo">Створити</button><button type="button" class="danger" data-close="newP">Закрити</button></div>
   </div>
 
+  <div class="card hide" id="agentP">
+    <h2 id="agentT">Новий агент</h2>
+    <form class="form" id="agentF" novalidate>
+      <div><label for="agId">Ідентифікатор (малі латинські літери, цифри, дефіс)</label><input id="agId" placeholder="my-agent" autocomplete="off"></div>
+      <div><label for="agSummary">Короткий опис (12–240 символів; за ним головна сесія вирішує, коли викликати агента)</label><input id="agSummary" maxlength="240"></div>
+      <div><label for="agResp">Обов'язки (по одному в рядку)</label><textarea id="agResp" rows="4"></textarea></div>
+      <div><label for="agNot">Заборони (по одній у рядку, необов'язково)</label><textarea id="agNot" rows="3"></textarea></div>
+      <div><label for="agTier">Рівень моделі</label><select id="agTier">
+        <option value="cheap">Швидка й дешева — прості завдання</option>
+        <option value="standard" selected>Стандартна — більшість завдань</option>
+        <option value="reasoning">Глибоке міркування — складні та ризиковані завдання (дорожче)</option>
+      </select></div>
+      <div class="opt"><input type="checkbox" id="agShell"><label for="agShell" style="margin:0;color:inherit;font-size:inherit">Може запускати команди<span class="mut">Читати й редагувати файли агент може завжди.</span></label></div>
+      <fieldset><legend>Ролі</legend><div id="agRoles"></div>
+        <div><label for="agNewRole">Нова роль (назва, необов'язково)</label><input id="agNewRole" maxlength="60"></div>
+        <div class="mut" style="word-break:normal">Без ролі агент потрапить лише в проєкти, де ролі не обрані (повний склад).</div>
+      </fieldset>
+      <div id="agMsg" role="alert" style="color:var(--bad)"></div>
+      <div class="bar" style="margin:0"><button type="submit" id="agSave">Зберегти</button><button type="button" class="danger" data-close="agentP">Закрити</button></div>
+    </form>
+  </div>
+
   <div class="card hide" id="rolesP">
     <h2 id="rolesT">Ролі</h2>
     <div id="rolesBody"></div>
@@ -128,7 +182,9 @@
     <div class="bar"><button id="jobClose" class="danger hide">Закрити</button></div>
   </div>
 
-  <div class="card">
+  <div class="card hide" id="agentNote" role="status"><div id="agentNoteText"></div><div class="bar"><button type="button" class="danger" data-close="agentNote">Закрити</button></div></div>
+
+  <div class="card" id="projCard">
     <table id="projT">
       <thead><tr><th></th><th>Проєкт</th><th>Версія</th><th>Статус</th><th>Runtime</th><th>Протокол старту</th><th>Git</th><th aria-label="Дії"></th></tr></thead>
       <tbody id="rows"></tbody>
@@ -191,7 +247,7 @@ const rosterOf = (ids) => (ids.length ? ids : ["base"]);
 function agentCard(id) {
   const a = ROLES.agents[id];
   const line = (text) => el("div", { className: "mut" }, text);
-  return [el("strong", {}, id), el("div", { lang: "en" }, a.description),
+  return [el("strong", {}, id), a.custom ? el("span", { className: "chip", style: "margin-left:6px" }, "власний") : "", el("div", a.custom ? {} : { lang: "en" }, a.description),
     line("Навички: " + (a.skills.length ? a.skills.map(skillName).join(", ") : "немає")),
     line(`Рівень моделі: ${a.model}` + (a.effort ? ` · effort: ${a.effort}` : "")),
     a.handoffs ? line("Передає роботу: " + a.handoffs.join(", ")) : ""];
@@ -204,7 +260,19 @@ function rolesCatalogView() {
   const all = Object.keys(ROLES.agents).sort();
   const used = new Set([...ROLES.base, ...ROLES.roles.flatMap((r) => r.agents)]);
   const loose = all.filter((id) => !used.has(id));
+  const own = all.filter((id) => ROLES.agents[id].custom);
+  const ownCard = (id) => {
+    const edit = el("button", { type: "button", textContent: "Редагувати" });
+    edit.setAttribute("aria-label", `Редагувати агента ${id}`);
+    edit.onclick = () => openAgent(id);
+    const del = el("button", { type: "button", textContent: "Видалити", className: "danger" });
+    del.setAttribute("aria-label", `Видалити агента ${id}`);
+    del.onclick = () => removeAgent(id);
+    return [...agentCard(id), el("div", { className: "presets" }, edit, del)];
+  };
   return el("div", {},
+    ROLES.customError ? el("div", { style: "color:var(--bad)" }, ROLES.customError) : "",
+    own.length ? el("details", { className: "roles", open: true }, el("summary", {}, el("strong", {}, `Власні агенти · ${own.length} ${agentWord(own.length)}`)), agentList(own, ownCard, "catalog")) : "",
     group("Базовий набір", ROLES.base, "Встановлюється завжди."),
     ROLES.roles.map((r) => group(r.title, r.agents, r.description)),
     loose.length ? group("Агенти без ролі", loose) : group("Усі агенти", all));
@@ -337,6 +405,8 @@ function actionsMenu(id, label, items, count, text = "Дії ▾") {
   return [btn, menu];
 }
 
+// data-label стає підписом комірки у вузькому поданні таблиці
+function cell(label, ...kids) { const td = el("td", {}, ...kids); td.dataset.label = label; return td; }
 function render() {
   $("meta").textContent = `Бібліотека v${S.library.version}${S.library.commit ? " @ " + S.library.commit : ""} · реєстр: ${S.registry}`;
   const old = S.projects.filter((p) => p.status === "outdated");
@@ -364,11 +434,11 @@ function render() {
     rows.append(el("tr", {},
       el("td", {}, cb),
       el("td", {}, el("strong", {}, p.name), el("div", { className: "mut path" }, p.path), rs ? el("div", { className: "mut", style: "word-break:normal" }, rs) : "", warn),
-      el("td", {}, p.version ? (p.status === "outdated" ? `${p.version} → ${p.latest}` : p.version) : "—"),
-      el("td", {}, el("span", { className: `badge ${p.status}` }, STATUS[p.status] || p.status)),
-      el("td", {}, (p.runtimes || []).map((r) => el("span", { className: "chip" }, r))),
-      el("td", {}, protoCell(p), el("div", {}, proto)),
-      el("td", {}, p.git ? `${p.branch}${p.dirtyTotal ? ` · змін: ${p.dirtyTotal}` : ""}` : "—"),
+      cell("Версія", p.version ? (p.status === "outdated" ? `${p.version} → ${p.latest}` : p.version) : "—"),
+      cell("Статус", el("span", { className: `badge ${p.status}` }, STATUS[p.status] || p.status)),
+      cell("Runtime", (p.runtimes || []).map((r) => el("span", { className: "chip" }, r))),
+      cell("Протокол старту", protoCell(p), el("div", {}, proto)),
+      cell("Git", p.git ? `${p.branch}${p.dirtyTotal ? ` · змін: ${p.dirtyTotal}` : ""}` : "—"),
       el("td", {}, actionsMenu(`menu-${i}`, p.name, menuItems, p.dirtyGenerated))));
   }
   sync();
@@ -462,6 +532,9 @@ const [projBtn, projMenu] = actionsMenu("projMenu", "проєктів", [
 ], 0, "Проєкти ▾");
 projBtn.setAttribute("aria-label", "Проєкти: знайти, встановити, створити");
 $("side").prepend(projBtn); $("side").append(projMenu);
+const agentBtn = el("button", { type: "button", textContent: "Додати агента" });
+agentBtn.onclick = () => openAgent();
+projBtn.after(agentBtn);
 $("scanGo").onclick = async () => {
   const r = await api("/api/scan", { dir: $("scanDir").value.trim() });
   const box = $("scanRes"); box.replaceChildren();
@@ -488,6 +561,52 @@ $("appUpdate").onclick = async () => {
   $("appUpdate").disabled = false;
   await load(); await checkApp();
 };
+// ---- Власні агенти ----
+let editing = null; // id агента, що редагується; null = новий
+const REINSTALL_HINT = "Наявні проєкти отримають зміни через «Дії» → «Перевстановити файли оркестратора» або «Ролі».";
+async function openAgent(id = null) {
+  await loadRoles();
+  let a = null;
+  if (id) { try { a = await api(`/api/custom-agents/${encodeURIComponent(id)}`); } catch (e) { return setMsg("Помилка: " + e.message, true); } }
+  editing = id;
+  $("agentF").reset();
+  $("agentT").textContent = id ? `Редагування агента ${id}` : "Новий агент";
+  $("agId").readOnly = !!id;
+  if (a) {
+    $("agId").value = a.id; $("agSummary").value = a.summary; $("agTier").value = a.tier; $("agShell").checked = a.shell;
+    $("agResp").value = a.responsibilities.join("\n"); $("agNot").value = a.mustNot.join("\n");
+  }
+  $("agRoles").replaceChildren(...(ROLES ? ROLES.roles : []).map((r) => {
+    const cb = el("input", { type: "checkbox", id: `ag-role-${r.id}`, value: r.id, checked: !!a && a.roles.includes(r.id) });
+    return el("div", { className: "opt" }, cb, el("label", { htmlFor: cb.id, style: "margin:0;color:inherit;font-size:inherit" }, r.title));
+  }));
+  $("agMsg").textContent = ""; $("agentNote").classList.add("hide");
+  await showPanel("agentP");
+  if (id) $("agSummary").focus();
+}
+$("agentF").onsubmit = async (e) => {
+  e.preventDefault();
+  $("agSave").disabled = true; $("agMsg").textContent = "";
+  try {
+    const { agent } = await api("/api/custom-agents", {
+      create: !editing, id: $("agId").value.trim(), summary: $("agSummary").value, responsibilities: $("agResp").value.split("\n"), mustNot: $("agNot").value.split("\n"),
+      tier: $("agTier").value, shell: $("agShell").checked, newRole: $("agNewRole").value,
+      roles: [...$("agRoles").querySelectorAll("input:checked")].map((x) => x.value),
+    });
+    await loadRoles(); mountPickers(); render();
+    $("agentP").classList.add("hide");
+    $("agentNoteText").textContent = `Агента ${agent.id} збережено. ${REINSTALL_HINT}`;
+    $("agentNote").classList.remove("hide"); $("agentNote").scrollIntoView({ block: "nearest" });
+  } catch (err) { $("agMsg").textContent = err.message; }
+  $("agSave").disabled = false;
+};
+async function removeAgent(id) {
+  if (!confirm(`Видалити власного агента ${id}?\nУ проєктах його файли зникнуть після «Перевстановити файли оркестратора» або «Ролі».`)) return;
+  try { await api("/api/custom-agents/delete", { id }); } catch (e) { return setMsg("Помилка: " + e.message, true); }
+  await loadRoles(); mountPickers(); render(); renderSettings();
+  setMsg(`Агента ${id} видалено. ${REINSTALL_HINT}`);
+}
+
 // ---- Налаштування ----
 let setData = null;
 function setMsg(text, bad) { const m = $("setMsg"); m.textContent = text; m.style.color = bad ? "var(--bad)" : "var(--ok)"; }

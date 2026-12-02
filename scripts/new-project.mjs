@@ -20,6 +20,7 @@ import { spawnSync } from "node:child_process";
 import { ROOT } from "./lib/core.mjs";
 import { parseRoleIds, resolveRoles } from "./lib/roles.mjs";
 import { libraryInfo } from "./lib/version.mjs";
+import { catalogRoles } from "./lib/custom.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(`--${n}`);
@@ -36,7 +37,7 @@ const github = opt("github");
 if (github && !["private", "public"].includes(github)) fail('--github must be "private" or "public"');
 if (!existsSync(join(ROOT, "profiles", `${profile}.yaml`))) fail(`unknown profile "${profile}" (profiles/*.yaml)`);
 const roles = parseRoleIds(opt("roles", ""));
-try { resolveRoles(roles); } catch (e) { fail(e.message); }
+try { resolveRoles(roles, catalogRoles()); } catch (e) { fail(e.message); }
 const name = opt("name", basename(dir));
 const repoName = opt("repo", basename(dir));
 const summary = opt("summary", "[одне речення: що це за продукт і для кого]");
