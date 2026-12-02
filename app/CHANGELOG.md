@@ -6,7 +6,7 @@ a new installer is needed (`cd app && npm run dist:local` for this machine; publ
 застосунку"). Bump `version` in `app/package.json` with every shell
 change; the app compares it with the installed one (Settings → Версії, tray notification).
 
-## 1.3.0 (not built yet)
+## 1.3.0 (local build 2026-12-02)
 
 - Оновлення застосунку з самої програми: панель «Оновлення застосунку» (бічна колонка, коли є оновлення, та
   Налаштування → Версії → «Перевірити оновлення»): версії, розмір, «Що нового», прогрес завантаження,
