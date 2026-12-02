@@ -22,6 +22,10 @@
   button:hover:not(:disabled) { background:color-mix(in srgb, var(--acc) 42%, var(--card)); }
   button:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
   button:disabled { opacity:.45; cursor:default; }
+  /* негативні дії (закрити, скасувати, прибрати) — м'який червоний */
+  button.danger { border-color:color-mix(in srgb, var(--bad) 65%, var(--card)); background:color-mix(in srgb, var(--bad) 18%, var(--card)); }
+  button.danger:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 34%, var(--card)); }
+  button.danger:focus-visible { outline-color:var(--bad); }
   input, select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
   input.wide { width:min(420px,100%); }
   table { width:100%; border-collapse:collapse; } th { text-align:left; color:var(--mut); font-weight:500; font-size:12px; }
@@ -30,9 +34,7 @@
   /* на широкому вікні службові колонки стискаються по вмісту, решта ширини — проєкту */
   @media (min-width:1100px) { #projT th:not(:nth-child(2)), #projT td:not(:nth-child(2)) { width:1%; white-space:nowrap; padding-left:10px; padding-right:10px; } }
   .menu { position:fixed; inset:auto; margin:0; padding:4px; min-width:220px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 24px rgba(0,0,0,.25); }
-  .menu button { display:block; width:100%; text-align:left; border:0; background:none; border-radius:6px; }
-  .menu button:hover:not(:disabled), .menu button:focus-visible { background:var(--bg); }
-  .menu button.danger { color:var(--bad); }
+  .menu button { display:block; width:100%; text-align:left; margin:4px 0; }
   .menu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
   .badge { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; border:1px solid currentColor; }
   .current { color:var(--ok); } .outdated { color:var(--warn); } .missing, .not-installed { color:var(--bad); } .ahead { color:var(--acc); }
@@ -81,33 +83,31 @@
   </div>
 
   <div class="card hide" id="scanP">
-    <button type="button" data-close="scanP" style="float:right">Закрити</button>
     <h2>Знайти проєкти з оркестратором</h2>
-    <div class="grid"><div><label>Папка для пошуку (до 3 рівнів углиб)</label><input class="wide" id="scanDir" placeholder="C:\Users\...\source"></div><div><button id="scanGo">Шукати</button></div></div>
+    <div class="grid"><div><label>Папка для пошуку (до 3 рівнів углиб)</label><input class="wide" id="scanDir" placeholder="C:\Users\...\source"></div></div>
     <div id="scanRes"></div>
+    <div class="bar"><button id="scanGo">Шукати</button><button type="button" class="danger" data-close="scanP">Закрити</button></div>
   </div>
   <div class="card hide" id="addP">
-    <button type="button" data-close="addP" style="float:right">Закрити</button>
     <h2>Встановити оркестратор в існуючий проєкт</h2>
-    <div class="grid"><div><label>Шлях до папки проєкту</label><input class="wide" id="addDir"></div>
-    <div><button id="addGo">Встановити</button></div></div>
+    <div class="grid"><div><label>Шлях до папки проєкту</label><input class="wide" id="addDir"></div></div>
     <div id="addRoles"></div>
     <div class="mut">Створює .agent-system, .claude, .codex. Нічого не комітить і не публікує.</div>
+    <div class="bar"><button id="addGo">Встановити</button><button type="button" class="danger" data-close="addP">Закрити</button></div>
   </div>
   <div class="card hide" id="newP">
-    <button type="button" data-close="newP" style="float:right">Закрити</button>
     <h2>Новий проєкт (порожня папка)</h2>
     <div class="grid"><div><label>Шлях до нової папки</label><input class="wide" id="newDir"></div>
-    <div><label>Назва</label><input id="newName"></div>
-    <div><button id="newGo">Створити</button></div></div>
+    <div><label>Назва</label><input id="newName"></div></div>
     <div id="newRoles"></div>
     <div class="mut">git init + перший коміт, CLAUDE.md/AGENTS.md, memory bank, хук session-context. На GitHub не публікується.</div>
+    <div class="bar"><button id="newGo">Створити</button><button type="button" class="danger" data-close="newP">Закрити</button></div>
   </div>
 
   <div class="card hide" id="rolesP">
     <h2 id="rolesT">Ролі</h2>
     <div id="rolesBody"></div>
-    <div class="bar"><button id="rolesSave">Зберегти</button><button id="rolesCancel">Скасувати</button></div>
+    <div class="bar"><button id="rolesSave">Зберегти</button><button id="rolesCancel" class="danger">Скасувати</button></div>
   </div>
 
   <div class="card hide" id="jobC" aria-live="polite">
@@ -115,7 +115,7 @@
     <div class="bar" style="margin:0 0 6px"><div class="pbar"><div class="pfill" id="jobFill" role="progressbar" aria-label="Прогрес" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div><strong id="jobPct">0%</strong></div>
     <div id="jobHead"></div>
     <div class="jsteps" id="jobSteps"></div>
-    <div class="bar"><button id="jobClose" class="hide">Закрити</button></div>
+    <div class="bar"><button id="jobClose" class="danger hide">Закрити</button></div>
   </div>
 
   <div class="card">
@@ -300,16 +300,16 @@ function render() {
     const cb = el("input", { type: "checkbox", checked: selected.has(p.path), disabled: !["outdated", "current", "ahead"].includes(p.status) });
     cb.onchange = () => { cb.checked ? selected.add(p.path) : selected.delete(p.path); sync(); };
     const installed = !(p.status === "missing" || p.status === "not-installed");
-    const warn = p.dirtyGenerated ? el("div", { className: "mut", style: "color:var(--warn);word-break:normal" }, `⚠ незакомічені зміни в згенерованих файлах (${p.dirtyGenerated}) — оновлення зупиниться. Зазвичай це результат попереднього оновлення; див. «Дії» → «закомітити оновлення».`) : "";
+    const warn = p.dirtyGenerated ? el("div", { className: "mut", style: "color:var(--warn);word-break:normal" }, `⚠ незакомічені зміни в згенерованих файлах (${p.dirtyGenerated}) — оновлення зупиниться. Зазвичай це результат попереднього оновлення; див. «Дії» → «Закомітити оновлення».`) : "";
     // "absent" (файлу немає) увімкнення пропускає, тому сам по собі посилання не показує
     const canEnable = installed && ([p.protocol?.claude, p.protocol?.codex].some((v) => v === "none" || v === "markers") || !p.sessionHook);
-    const proto = canEnable ? el("button", { textContent: "увімкнути протокол" }) : "";
+    const proto = canEnable ? el("button", { textContent: "Увімкнути протокол" }) : "";
     if (proto) proto.onclick = () => action(`Увімкнути протокол старту в ${p.name}? Додасть маркери в CLAUDE.md/AGENTS.md і хук session-context (нічого не комітить).`, "/api/protocol", { path: p.path });
     const menuItems = [
       installed && { text: "Ролі", run: () => openRoles(p) },
-      { text: "що нового", run: () => showNotes(p) },
-      p.dirtyGenerated && { text: "закомітити оновлення", run: () => action(`Закомітити змінені файли оркестратора (${p.dirtyGenerated}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path }) },
-      { text: "прибрати", danger: true, run: () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path }) },
+      { text: "Що нового", run: () => showNotes(p) },
+      p.dirtyGenerated && { text: "Закомітити оновлення", run: () => action(`Закомітити змінені файли оркестратора (${p.dirtyGenerated}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path }) },
+      { text: "Прибрати", danger: true, run: () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path }) },
     ].filter(Boolean);
     const rs = installed ? rolesSummary(p) : "";
     rows.append(el("tr", {},
@@ -460,7 +460,7 @@ function renderSettings() {
     auto === null ? el("div", { className: "mut" }, "Доступно у встановленій програмі (не в режимі розробки)") : "");
   const ac = d.settings.autoCommit;
   card("Коміти після оновлення",
-    opt("radio", "stCm", "autoCommit", ac === "manual", "Вручну", "Після оновлення файли оркестратора лишаються незакомічені; у меню «Дії» проєкту є пункт «закомітити оновлення».", () => saveSetting({ autoCommit: "manual" })),
+    opt("radio", "stCm", "autoCommit", ac === "manual", "Вручну", "Після оновлення файли оркестратора лишаються незакомічені; у меню «Дії» проєкту є пункт «Закомітити оновлення».", () => saveSetting({ autoCommit: "manual" })),
     opt("radio", "stCa", "autoCommit", ac === "auto", "Автоматично", "Після успішного оновлення проєкту комітяться лише згенеровані файли оркестратора, локально, без публікації; ваші файли не чіпаються.", () => saveSetting({ autoCommit: "auto" })));
   const L = d.library;
   card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (режим розробки)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ Є нова збірка застосунку v${d.app.latest} — потрібен новий інсталятор (скажіть Claude зібрати)`) : (d.app.latest ? el("div", { className: "mut" }, `остання збірка в репозиторії: v${d.app.latest}`) : ""))],

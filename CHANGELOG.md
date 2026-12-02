@@ -10,6 +10,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
+- UI: пункти меню «Дії» оформлені як кнопки, з великої літери; кнопки форм стоять поруч; «Закрити», «Скасувати», «Прибрати» — м'який червоний.
 - UI: один помітний стиль для всіх кнопок; без «…» у назвах пунктів меню «Проєкти»; агенти ролей показуються списком (до 5 у стовпчику).
 - UI: «Знайти / Встановити / Новий проєкт» об'єднано в меню «Проєкти» ліворуч унизу, над «Налаштування».
 - App UI: content fills the window width; «Налаштування» is fixed in the bottom-left corner; per-project row actions moved into a keyboard-accessible «Дії» menu (badge when generated files are uncommitted); «увімкнути протокол» appears only when there is something to enable.
