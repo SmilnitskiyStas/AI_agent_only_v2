@@ -153,3 +153,113 @@ test("ui server calls onChange after a POST action (the tray refreshes its statu
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("settings: defaults, save, validation, corrupt file", async () => {
+  const home = mkdtempSync(join(tmpdir(), "set-home-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  assert.deepEqual(R.loadSettings(), { autoCommit: "manual" });
+  assert.deepEqual(R.saveSettings({ autoCommit: "auto", bogus: 1 }), { autoCommit: "auto" });
+  assert.equal(R.loadSettings().autoCommit, "auto");
+  assert.throws(() => R.saveSettings({ autoCommit: "yes" }));
+  assert.equal(R.loadSettings().autoCommit, "auto", "invalid input does not change anything");
+  writeFileSync(R.settingsFile(), "{not json");
+  assert.deepEqual(R.loadSettings(), { autoCommit: "manual" });
+  rmSync(home, { recursive: true, force: true });
+});
+
+test("pluginsInfo never throws without ~/.claude and reads installed/enabled plugins when present", async () => {
+  const fake = mkdtempSync(join(tmpdir(), "plug-home-"));
+  const saved = { u: process.env.USERPROFILE, h: process.env.HOME };
+  process.env.USERPROFILE = fake; process.env.HOME = fake;
+  try {
+    const R = await import("../../scripts/lib/registry.mjs");
+    let p = R.pluginsInfo();
+    assert.deepEqual(p.claude, { found: false, plugins: [] });
+    assert.equal(p.orchestrator.version, version);
+    assert.equal(p.orchestrator.buildScript, true);
+    assert.equal(p.orchestrator.name, "ai-agent-library");
+    mkdirSync(join(fake, ".claude", "plugins"), { recursive: true });
+    writeFileSync(join(fake, ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "a@m": [{ version: "1.2.3" }], "b@m": [{}] } }));
+    writeFileSync(join(fake, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "a@m": true } }));
+    p = R.pluginsInfo();
+    assert.deepEqual(p.claude.plugins, [{ name: "a", version: "1.2.3", marketplace: "m", enabled: true }, { name: "b", version: null, marketplace: "m", enabled: null }]);
+    writeFileSync(join(fake, ".claude", "plugins", "installed_plugins.json"), "garbage");
+    assert.equal(R.pluginsInfo().claude.found, false);
+  } finally {
+    for (const [k, v] of [["USERPROFILE", saved.u], ["HOME", saved.h]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    rmSync(fake, { recursive: true, force: true });
+  }
+});
+
+test("ui server: GET/POST /api/settings with and without a host", async () => {
+  const home = mkdtempSync(join(tmpdir(), "ui-home3-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const { startUi } = await import("../../scripts/ui-server.mjs");
+  let auto = false, changes = 0;
+  const host = { appVersion: "9.9.9", packaged: true, getAutostart: () => auto, setAutostart: (on) => { auto = on; } };
+  const a = await startUi({ port: 5000 + Math.floor(Math.random() * 90), open: false, host, onChange: () => { changes++; } });
+  const b = await startUi({ port: 5100 + Math.floor(Math.random() * 90), open: false });
+  try {
+    const call = async (u, method, body) => {
+      const port = new URL(u.link).port;
+      const r = await fetch(`http://127.0.0.1:${port}/api/settings`, { method, headers: { "x-token": new URL(u.link).searchParams.get("t"), "content-type": "application/json" }, body: body && JSON.stringify(body) });
+      return { status: r.status, j: await r.json() };
+    };
+    let r = await call(a, "GET");
+    assert.deepEqual(r.j.settings, { autoCommit: "manual" });
+    assert.deepEqual(r.j.app, { version: "9.9.9", packaged: true, autostart: false });
+    assert.equal(r.j.library.version, version);
+    assert.ok(Array.isArray(r.j.plugins.claude.plugins) && r.j.plugins.orchestrator.buildScript);
+    r = await call(a, "POST", { autoCommit: "auto", autostart: true });
+    assert.equal(r.j.ok, true);
+    assert.equal(r.j.settings.autoCommit, "auto");
+    assert.equal(r.j.app.autostart, true);
+    assert.equal(auto, true);
+    r = await call(a, "POST", { autoCommit: "nope" });
+    assert.equal(r.status, 400);
+    assert.equal(r.j.ok, false);
+    await new Promise((x) => setTimeout(x, 200));
+    assert.ok(changes >= 1, "POST calls onChange");
+    r = await call(b, "GET");
+    assert.deepEqual(r.j.app, { version: null, packaged: false, autostart: null });
+    r = await call(b, "POST", { autostart: true });
+    assert.equal(r.j.ok, true, "no host.setAutostart is ignored");
+  } finally {
+    a.server.close(); b.server.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("upgrade auto-commits only generated files when autoCommit is auto, never when manual", async () => {
+  const home = mkdtempSync(join(tmpdir(), "reg-home5-"));
+  const base = mkdtempSync(join(tmpdir(), "reg-proj5-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  const setup = (name) => {
+    const proj = join(base, name);
+    mkdirSync(proj);
+    const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj, encoding: "utf8" });
+    git("init", "-q", "-b", "main");
+    assert.ok(R.install(proj).ok);
+    git("add", "-A"); git("commit", "-q", "-m", "base");
+    writeFileSync(join(proj, ".agent-system/VERSION"), "1.0.0\n");
+    git("commit", "-qam", "old version");
+    writeFileSync(join(proj, "my-work.txt"), "user file\n");
+    return { proj, git };
+  };
+  R.saveSettings({ autoCommit: "manual" });
+  let t = setup("manual");
+  let r = R.upgrade(t.proj);
+  assert.ok(r.ok && r.committed === false);
+  assert.ok(R.inspect(t.proj).dirtyGenerated > 0, "manual leaves generated files dirty");
+  R.saveSettings({ autoCommit: "auto" });
+  t = setup("auto");
+  r = R.upgrade(t.proj);
+  assert.ok(r.ok && r.committed === true);
+  assert.equal(R.inspect(t.proj).dirtyGenerated, 0);
+  assert.ok(t.git("status", "--porcelain").stdout.includes("my-work.txt"), "user file untouched");
+  assert.ok(!t.git("show", "--name-only", "--format=", "HEAD").stdout.includes("my-work.txt"));
+  rmSync(home, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true });
+});

@@ -106,6 +106,54 @@ export function inspect(path, latest = libraryInfo().version) {
   return o;
 }
 
+export const settingsFile = () => join(process.env.AGENT_SYSTEM_HOME || join(homedir(), ".agent-system"), "settings.json");
+const DEFAULT_SETTINGS = { autoCommit: "manual" };
+
+export function loadSettings() {
+  try {
+    const j = JSON.parse(readFileSync(settingsFile(), "utf8"));
+    return { autoCommit: ["manual", "auto"].includes(j?.autoCommit) ? j.autoCommit : DEFAULT_SETTINGS.autoCommit };
+  } catch { return { ...DEFAULT_SETTINGS }; }
+}
+
+// Unknown keys are ignored; an invalid autoCommit throws.
+export function saveSettings(patch = {}) {
+  const next = loadSettings();
+  if (patch.autoCommit !== undefined) {
+    if (!["manual", "auto"].includes(patch.autoCommit)) throw new Error('autoCommit must be "manual" or "auto"');
+    next.autoCommit = patch.autoCommit;
+  }
+  mkdirSync(dirname(settingsFile()), { recursive: true });
+  writeFileSync(settingsFile(), `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+}
+
+const readJson = (f) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
+
+// Read-only, every file optional; never throws.
+export function pluginsInfo() {
+  const claudeDir = join(homedir(), ".claude");
+  const installed = readJson(join(claudeDir, "plugins", "installed_plugins.json"));
+  const enabled = readJson(join(claudeDir, "settings.json"))?.enabledPlugins;
+  const entries = installed && typeof installed.plugins === "object" && installed.plugins ? Object.entries(installed.plugins) : [];
+  const plugins = entries.map(([key, v]) => {
+    const [name, marketplace] = key.split("@");
+    const first = Array.isArray(v) ? v[0] : v;
+    return {
+      name,
+      version: typeof first?.version === "string" ? first.version : null,
+      marketplace: marketplace || null,
+      enabled: enabled && typeof enabled === "object" && key in enabled ? !!enabled[key] : null,
+    };
+  });
+  let name = null;
+  try { name = /const NAME = "([^"]+)"/.exec(readFileSync(join(ROOT, "scripts", "build-plugin.mjs"), "utf8"))?.[1] || null; } catch { /* optional */ }
+  return {
+    claude: { found: !!installed, plugins },
+    orchestrator: { buildScript: existsSync(join(ROOT, "scripts", "build-plugin.mjs")), command: "node scripts/build-plugin.mjs", name, version: libraryInfo().version },
+  };
+}
+
 export function state() {
   const lib = libraryInfo();
   const projects = loadRegistry().projects.map((r) => ({ ...inspect(r.path, lib.version), added: r.added }));
@@ -162,7 +210,14 @@ export function upgrade(path, { force = false } = {}) {
     && run("sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], log)
     && run("validate-config", join(sync, "validate-config.mjs"), ["--project", p, ...targetArgs(p)], log);
   const after = inspect(p);
-  return { ok, path: p, from: before.version, to: after.version, log };
+  let committed = false;
+  // Opt-in: commits ONLY the generated orchestrator paths (commitGenerated), never anything else, never pushes.
+  if (ok && after.version !== before.version && after.git && loadSettings().autoCommit === "auto") {
+    const c = commitGenerated(p);
+    log.push("auto-commit generated files", ...c.log);
+    committed = !!c.ok && !!c.files;
+  }
+  return { ok, path: p, from: before.version, to: after.version, committed, log };
 }
 
 // Add the start-protocol blocks to CLAUDE.md / AGENTS.md (if present) and enable the session-context hook.

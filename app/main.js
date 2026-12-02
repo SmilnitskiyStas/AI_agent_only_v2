@@ -182,7 +182,12 @@ app.whenReady().then(async () => {
   const port = await freePort();
   let debounce = null;
   const onChange = () => { clearTimeout(debounce); debounce = setTimeout(() => runCheck(false), 1500); };
-  link = (await U.startUi({ port, open: false, onChange })).link;
+  const host = { appVersion: app.getVersion(), packaged: app.isPackaged };
+  if (app.isPackaged) {
+    host.getAutostart = () => app.getLoginItemSettings().openAtLogin;
+    host.setAutostart = (on) => { app.setLoginItemSettings({ openAtLogin: on, args: ["--hidden"] }); buildMenu(); };
+  }
+  link = (await U.startUi({ port, open: false, onChange, host })).link;
 
   if (SELFTEST) {
     for (const k of Object.keys(COLORS)) fs.writeFileSync(path.join(require("node:os").tmpdir(), `tray-${k}.png`), statusIcon(COLORS[k]).resize({ width: 128, height: 128 }).toPNG());

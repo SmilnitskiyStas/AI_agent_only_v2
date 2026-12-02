@@ -31,14 +31,19 @@
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px; align-items:end; }
   label { display:block; font-size:12px; color:var(--mut); margin-bottom:2px; }
   .hide { display:none; }
+  .opt { display:flex; gap:8px; align-items:flex-start; color:var(--ink); font-size:14px; margin:6px 0; }
+  .opt input { margin-top:3px; } .opt .mut { display:block; }
+  code { font:12px ui-monospace,Consolas,monospace; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; }
 </style>
 </head>
 <body>
 <main>
   <div class="top">
     <div><h1>Agent System — проєкти</h1><div class="mut" id="meta"></div></div>
-    <button id="refresh">Оновити список</button>
+    <div class="bar" style="margin:0"><button id="settingsBtn">Налаштування</button><button id="refresh">Оновити список</button></div>
   </div>
+
+  <div id="projView">
 
   <div id="appBanner" class="card banner hide"><span id="appBannerText"></span> <button class="primary" id="appUpdate">Оновити бібліотеку</button></div>
   <div id="banner" class="card banner hide"></div>
@@ -83,13 +88,19 @@
 
   <div class="card hide" id="notes"><h2 id="notesT"></h2><pre id="notesB"></pre></div>
   <div class="card hide" id="logC"><h2>Журнал</h2><pre id="log"></pre></div>
+  </div>
+
+  <div id="setView" class="hide">
+    <div class="bar"><button id="setBack">← До проєктів</button><h2 style="margin:0">Налаштування</h2><span id="setMsg" class="mut" role="status" aria-live="polite"></span></div>
+    <div id="setBody"></div>
+  </div>
 </main>
 <script>
 const TOKEN = "__TOKEN__";
 const $ = (id) => document.getElementById(id);
 const api = async (path, body) => {
   const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "x-token": TOKEN, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  if (!r.ok) { const j = await r.json().catch(() => null); throw new Error(j && j.error ? j.error : `${path}: ${r.status}`); }
   return r.json();
 };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); kids.flat().forEach((k) => e.append(k)); return e; };
@@ -179,6 +190,53 @@ $("appUpdate").onclick = async () => {
   $("appUpdate").disabled = false;
   await load(); await checkApp();
 };
+// ---- Налаштування ----
+let setData = null;
+function setMsg(text, bad) { const m = $("setMsg"); m.textContent = text; m.style.color = bad ? "var(--bad)" : "var(--ok)"; }
+async function saveSetting(body) {
+  try { setData = await api("/api/settings", body); setMsg("Збережено ✓"); }
+  catch (e) { setMsg("Помилка: " + e.message, true); }
+  renderSettings();
+}
+function opt(type, id, name, checked, title, hint, onchange, disabled) {
+  const i = el("input", { type, id, name, checked, disabled: !!disabled }); i.onchange = onchange;
+  return el("div", { className: "opt" }, i, el("label", { htmlFor: id, style: "margin:0;color:inherit;font-size:inherit" }, title, hint ? el("span", { className: "mut" }, hint) : ""));
+}
+function tbl(head, rows) { return el("table", {}, el("thead", {}, el("tr", {}, head.map((h) => el("th", {}, h)))), el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c) => el("td", {}, c)))))); }
+function renderSettings() {
+  const d = setData, b = $("setBody"); b.replaceChildren();
+  if (!d) return;
+  const card = (title, ...kids) => b.append(el("div", { className: "card" }, el("h2", {}, title), kids));
+  const auto = d.app.autostart;
+  card("Запуск", opt("checkbox", "stAuto", "autostart", auto === true, "Запускати разом з Windows", "", (e) => saveSetting({ autostart: e.target.checked }), auto === null),
+    auto === null ? el("div", { className: "mut" }, "Доступно лише в десктопній програмі (встановленій через інсталятор)") : "");
+  const ac = d.settings.autoCommit;
+  card("Коміти після оновлення",
+    opt("radio", "stCm", "autoCommit", ac === "manual", "Вручну", "Після оновлення файли оркестратора лишаються незакомічені; біля проєкту є кнопка «закомітити оновлення».", () => saveSetting({ autoCommit: "manual" })),
+    opt("radio", "stCa", "autoCommit", ac === "auto", "Автоматично", "Після успішного оновлення проєкту комітяться лише згенеровані файли оркестратора, локально, без публікації; ваші файли не чіпаються.", () => saveSetting({ autoCommit: "auto" })));
+  const L = d.library;
+  card("Версії", tbl([], [["Застосунок", d.app.version || "— (запущено в браузері)"],
+    ["Бібліотека", el("span", {}, `v${L.version}${L.commit ? " @ " + L.commit.slice(0, 7) : ""}`, el("div", { className: "mut" }, L.root))]]));
+  const c = d.plugins.claude, o = d.plugins.orchestrator;
+  const en = (v) => v === true ? ["current", "увімкнено"] : v === false ? ["outdated", "вимкнено"] : ["", "невідомо"];
+  const cp = !c.found ? el("div", { className: "mut" }, "Не знайдено (~/.claude/plugins)")
+    : !c.plugins.length ? el("div", { className: "mut" }, "Немає встановлених плагінів")
+    : tbl(["Назва", "Версія", "Marketplace", "Статус"], c.plugins.map((p) => [p.name, p.version || "—", p.marketplace || "—", el("span", { className: "badge " + en(p.enabled)[0] }, en(p.enabled)[1])]));
+  const cp2 = el("button", { textContent: "Копіювати", type: "button" });
+  cp2.onclick = async () => { try { await navigator.clipboard.writeText(o.command); cp2.textContent = "Скопійовано ✓"; setTimeout(() => cp2.textContent = "Копіювати", 1500); } catch { /* clipboard unavailable */ } };
+  card("Плагіни", el("h2", { style: "font-weight:500" }, "Плагіни Claude Code"), cp, el("h2", { style: "font-weight:500;margin-top:14px" }, "Плагін оркестратора"),
+    tbl([], [["Назва", o.name || "—"], ["Версія", o.version], ["Скрипт збірки", o.buildScript ? "є" : "немає"], ["Команда збірки", el("span", {}, el("code", {}, o.command), " ", cp2)]]));
+}
+async function openSettings(on) {
+  $("projView").classList.toggle("hide", on); $("setView").classList.toggle("hide", !on);
+  $("settingsBtn").classList.toggle("hide", on); $("refresh").classList.toggle("hide", on);
+  if (!on) return;
+  setMsg("");
+  try { setData = await api("/api/settings"); } catch (e) { setMsg("Помилка: " + e.message, true); }
+  renderSettings();
+}
+$("settingsBtn").onclick = () => openSettings(true);
+$("setBack").onclick = () => openSettings(false);
 load().then(checkApp).catch((e) => log(String(e)));
 </script>
 </body>

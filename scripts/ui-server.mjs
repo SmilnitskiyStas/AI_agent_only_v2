@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { spawn, execFile } from "node:child_process";
 import { ROOT } from "./lib/core.mjs";
 import * as R from "./lib/registry.mjs";
+import { libraryInfo } from "./lib/version.mjs";
 
 const PAGE = join(ROOT, "ui", "index.html");
 const CLI = join(ROOT, "scripts", "agent-system.mjs");
@@ -14,7 +15,17 @@ const CLI = join(ROOT, "scripts", "agent-system.mjs");
 const cli = (args) => new Promise((ok) => execFile(process.execPath, [CLI, ...args], { env: R.childEnv(), windowsHide: true, timeout: 120000 }, (err, stdout, stderr) => ok({ code: err ? (err.code ?? 1) : 0, out: String(stdout || ""), err: String(stderr || "") })));
 
 // onChange (optional): called after any POST action finished, so a host (the Electron tray) can refresh its status.
-export function startUi({ port = 4777, open = true, onChange = null } = {}) {
+// host (optional): { appVersion, packaged, getAutostart(), setAutostart(on) } supplied by the Electron shell.
+export function startUi({ port = 4777, open = true, onChange = null, host = {} } = {}) {
+  const settingsView = () => {
+    const lib = libraryInfo();
+    return {
+      settings: R.loadSettings(),
+      app: { version: host.appVersion || null, packaged: !!host.packaged, autostart: host.getAutostart ? !!host.getAutostart() : null },
+      library: { version: lib.version, commit: lib.commit, root: ROOT },
+      plugins: R.pluginsInfo(),
+    };
+  };
   const token = randomBytes(16).toString("hex");
   const hostOk = (h) => new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(h || "");
   const send = (res, code, body, type = "application/json; charset=utf-8") => {
@@ -52,6 +63,12 @@ export function startUi({ port = 4777, open = true, onChange = null } = {}) {
         case "POST /api/upgrade": return send(res, 200, { results: (b.paths || []).filter(known).map((p) => R.upgrade(p, { force: !!b.force })) });
         case "POST /api/commit-generated": return send(res, 200, known(b.path) ? R.commitGenerated(b.path) : { ok: false, log: ["project is not registered"] });
         case "POST /api/protocol": return send(res, 200, known(b.path) ? R.enableStartProtocol(b.path) : { ok: false, log: ["project is not registered"] });
+        case "GET /api/settings": return send(res, 200, settingsView());
+        case "POST /api/settings": {
+          try { R.saveSettings({ autoCommit: b.autoCommit }); } catch (e) { return send(res, 400, { ok: false, error: String(e.message || e) }); }
+          if (b.autostart !== undefined && host.setAutostart) host.setAutostart(!!b.autostart);
+          return send(res, 200, { ok: true, ...settingsView() });
+        }
         default: return send(res, 404, { error: "not found" });
       }
     } catch (e) {
