@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.14.0
 
 - Конвеєр YouTube-відео: агенти `youtube-analyst`, `voice-director`, `youtube-packager`; 9 skills у `skills/video/` (аналіз каналу й відео, сюжет, зачіпка й заклик, анімаційні кадри, озвучка, обкладинка, метадані, `produce-video`); `video-scriptwriter`, `storyboard-artist`, `video-editor` — версія 2.
 - Десктопна оболонка 1.3.0: оновлення застосунку з програми (electron-updater, GitHub Releases), API `/api/app-update` і `/api/app-update/{check,download,install}`, панель «Оновлення застосунку»; `scripts/release-assets.mjs` прикріплює інсталятор, `.blockmap` і `latest.yml` до релізу; `npm run dist` більше не вшиває локальний шлях (для себе — `npm run dist:local`); банер про бібліотеку тепер каже «нова версія бібліотеки».
