@@ -10,6 +10,9 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
+- App: live progress for install / update / new project / enable protocol / commit — a progress bar, the current action (e.g. "removing old orchestrator files", "installing new files — 120 з 205") and a per-project step list. Background jobs API `POST /api/jobs`, `GET /api/jobs/<id>`; the copy logic moved to `scripts/lib/vendor.mjs` (vendor-into CLI unchanged).
+- Fix: `commitGenerated` and the git detection work in a repository with no commits yet.
+- Product scope: the installable desktop app only; the browser launcher `agent-system-ui.cmd` is removed (the local server is an internal part of the app).
 - Desktop shell version tracking: `app/package.json` (now 1.1.0, history in `app/CHANGELOG.md`) vs the installed shell — shown in Settings → Версії and, with the next installer, as a tray notification (`check --json` returns `appShell`).
 
 ## 2.13.0

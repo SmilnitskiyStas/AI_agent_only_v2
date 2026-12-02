@@ -31,6 +31,15 @@
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px; align-items:end; }
   label { display:block; font-size:12px; color:var(--mut); margin-bottom:2px; }
   .hide { display:none; }
+  #jobC { position:sticky; top:8px; z-index:5; box-shadow:0 2px 10px rgba(0,0,0,.12); }
+  .pbar { height:10px; border-radius:99px; background:var(--line); overflow:hidden; flex:1; min-width:120px; }
+  .pfill { height:100%; width:0; background:var(--acc); border-radius:99px; transition:width .3s ease, background-color .3s; }
+  .pfill.ok { background:var(--ok); } .pfill.bad { background:var(--bad); }
+  .jsteps { max-height:260px; overflow:auto; margin-top:8px; }
+  .jproj { font-weight:600; font-size:12px; color:var(--mut); margin-top:6px; }
+  .jstep { display:flex; gap:8px; padding:1px 0; } .jstep .ic { width:1.2em; text-align:center; flex:none; }
+  .jstep.running { color:var(--acc); } .jstep.done .ic { color:var(--ok); } .jstep.error { color:var(--bad); } .jstep.skipped, .jstep.pending { color:var(--mut); }
+  @media (prefers-reduced-motion: reduce) { .pfill { transition:none; } }
   .opt { display:flex; gap:8px; align-items:flex-start; color:var(--ink); font-size:14px; margin:6px 0; }
   .opt input { margin-top:3px; } .opt .mut { display:block; }
   code { font:12px ui-monospace,Consolas,monospace; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; }
@@ -76,6 +85,14 @@
     <div><label>Профіль</label><select id="newProfile"><option>full</option><option>backend-service</option><option>nextjs-marketing</option></select></div>
     <div><button id="newGo">Створити</button></div></div>
     <div class="mut">git init + перший коміт, CLAUDE.md/AGENTS.md, memory bank, хук session-context. На GitHub не публікується.</div>
+  </div>
+
+  <div class="card hide" id="jobC" aria-live="polite">
+    <h2 id="jobTitle">Виконується…</h2>
+    <div class="bar" style="margin:0 0 6px"><div class="pbar"><div class="pfill" id="jobFill" role="progressbar" aria-label="Прогрес" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div><strong id="jobPct">0%</strong></div>
+    <div id="jobHead"></div>
+    <div class="jsteps" id="jobSteps"></div>
+    <div class="bar"><button id="jobClose" class="hide">Закрити</button></div>
   </div>
 
   <div class="card">
@@ -145,12 +162,67 @@ function render() {
   }
   sync();
 }
-function sync() { $("upgrade").disabled = !selected.size; $("upgrade").textContent = selected.size ? `Оновити вибрані (${selected.size})` : "Оновити вибрані"; }
+let busy = false;
+function sync() {
+  $("upgrade").disabled = !selected.size; $("upgrade").textContent = selected.size ? `Оновити вибрані (${selected.size})` : "Оновити вибрані";
+  if (busy) document.querySelectorAll("#projView button").forEach((b) => b.disabled = true);
+}
 
 async function load() { S = await api("/api/state"); for (const p of [...selected]) if (!S.projects.some((x) => x.path === p)) selected.delete(p); render(); }
+const JOB_KIND = { "/api/upgrade": "upgrade", "/api/install": "install", "/api/new": "new", "/api/protocol": "protocol", "/api/commit-generated": "commit" };
+const ICON = { pending: "○", running: "◔", done: "✓", error: "✗", skipped: "–" };
+function renderJob(j) {
+  const pct = Math.max(0, Math.min(100, Math.round(j.percent || 0)));
+  const f = $("jobFill"); f.style.width = pct + "%"; f.setAttribute("aria-valuenow", pct); $("jobPct").textContent = pct + "%";
+  f.className = "pfill" + (j.status === "error" ? " bad" : j.status === "done" ? " ok" : "");
+  const steps = j.steps || [];
+  const failed = steps.find((s) => s.status === "error");
+  if (j.status === "running") {
+    const c = j.current || {}, run = steps.find((s) => s.status === "running");
+    $("jobHead").textContent = [c.project, c.label].filter(Boolean).join(": ") + (run && run.detail ? " — " + run.detail : "");
+  } else if (j.status === "done") $("jobHead").textContent = "Готово";
+  else $("jobHead").textContent = "Помилка" + (failed ? ": " + [failed.project, failed.label].filter(Boolean).join(": ") + (failed.detail ? " — " + failed.detail : "") : "");
+  $("jobTitle").textContent = j.status === "running" ? "Виконується…" : j.status === "done" ? "Завершено" : "Завершено з помилкою";
+  const box = $("jobSteps"), top = box.scrollTop; box.replaceChildren();
+  let last; // undefined = no header yet
+  for (const s of steps) {
+    if (s.project && s.project !== last) box.append(el("div", { className: "jproj" }, s.project));
+    last = s.project;
+    box.append(el("div", { className: "jstep " + s.status }, el("span", { className: "ic" }, ICON[s.status] || "○"), el("span", {}, s.label, s.detail ? el("span", { className: "mut" }, " — " + s.detail) : "")));
+  }
+  box.scrollTop = top;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function runJob(kind, params) {
+  const { jobId } = await api("/api/jobs", { kind, ...params });
+  busy = true; sync();
+  $("jobC").classList.remove("hide"); $("jobClose").classList.add("hide");
+  $("jobFill").className = "pfill"; $("jobSteps").replaceChildren();
+  renderJob({ status: "running", percent: 0, current: { label: "Запуск…" }, steps: [] });
+  let j = null, fails = 0;
+  await new Promise((resolve) => {
+    let inflight = false;
+    const t = setInterval(async () => {
+      if (inflight) return; inflight = true;
+      try { j = await api(`/api/jobs/${encodeURIComponent(jobId)}`); fails = 0; renderJob(j); if (j.status !== "running") { clearInterval(t); resolve(); } }
+      catch (e) { if (++fails >= 5) { clearInterval(t); j = { status: "error", percent: 0, steps: [], results: [], log: [String(e)] }; renderJob(j); $("jobHead").textContent = "Помилка: " + e.message; resolve(); } }
+      finally { inflight = false; }
+    }, 300);
+  });
+  busy = false;
+  $("jobClose").classList.remove("hide");
+  document.querySelectorAll("#projView button").forEach((b) => b.disabled = false);
+  try { await load(); } catch (e) { log(String(e)); }
+  checkApp();
+  const results = (j.results || []).map((x) => ({ ...x, log: x.log || [] }));
+  say(kind === "upgrade" ? { results } : { log: results.length ? results.flatMap((x) => x.log) : j.log || [] });
+}
+$("jobClose").onclick = () => $("jobC").classList.add("hide");
 async function action(confirmText, path, body) {
+  if (busy) return;
   if (confirmText && !confirm(confirmText)) return;
-  try { say(await api(path, body)); } catch (e) { log(String(e)); }
+  const kind = JOB_KIND[path];
+  try { if (kind) return await runJob(kind, body); say(await api(path, body)); } catch (e) { busy = false; log(String(e)); }
   await load();
 }
 async function showNotes(p) {
@@ -209,13 +281,13 @@ function renderSettings() {
   const card = (title, ...kids) => b.append(el("div", { className: "card" }, el("h2", {}, title), kids));
   const auto = d.app.autostart;
   card("Запуск", opt("checkbox", "stAuto", "autostart", auto === true, "Запускати разом з Windows", "", (e) => saveSetting({ autostart: e.target.checked }), auto === null),
-    auto === null ? el("div", { className: "mut" }, "Доступно лише в десктопній програмі (встановленій через інсталятор)") : "");
+    auto === null ? el("div", { className: "mut" }, "Доступно у встановленій програмі (не в режимі розробки)") : "");
   const ac = d.settings.autoCommit;
   card("Коміти після оновлення",
     opt("radio", "stCm", "autoCommit", ac === "manual", "Вручну", "Після оновлення файли оркестратора лишаються незакомічені; біля проєкту є кнопка «закомітити оновлення».", () => saveSetting({ autoCommit: "manual" })),
     opt("radio", "stCa", "autoCommit", ac === "auto", "Автоматично", "Після успішного оновлення проєкту комітяться лише згенеровані файли оркестратора, локально, без публікації; ваші файли не чіпаються.", () => saveSetting({ autoCommit: "auto" })));
   const L = d.library;
-  card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (запущено в браузері)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ Є нова збірка застосунку v${d.app.latest} — потрібен новий інсталятор (скажіть Claude зібрати)`) : (d.app.latest ? el("div", { className: "mut" }, `остання збірка в репозиторії: v${d.app.latest}`) : ""))],
+  card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (режим розробки)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ Є нова збірка застосунку v${d.app.latest} — потрібен новий інсталятор (скажіть Claude зібрати)`) : (d.app.latest ? el("div", { className: "mut" }, `остання збірка в репозиторії: v${d.app.latest}`) : ""))],
     ["Бібліотека", el("span", {}, `v${L.version}${L.commit ? " @ " + L.commit.slice(0, 7) : ""}`, el("div", { className: "mut" }, L.root))]]));
   const c = d.plugins.claude, o = d.plugins.orchestrator;
   const en = (v) => v === true ? ["current", "увімкнено"] : v === false ? ["outdated", "вимкнено"] : ["", "невідомо"];

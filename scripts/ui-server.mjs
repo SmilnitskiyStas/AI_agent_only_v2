@@ -50,6 +50,10 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
     try {
       const b = req.method === "POST" ? await readBody(req) : {};
       if (req.method === "POST" && onChange) res.on("finish", () => { try { onChange(); } catch { /* host callback must never break the API */ } });
+      if (req.method === "GET" && url.pathname.startsWith("/api/jobs/")) {
+        const job = R.getJob(decodeURIComponent(url.pathname.slice("/api/jobs/".length)));
+        return job ? send(res, 200, job) : send(res, 404, { error: "unknown job" });
+      }
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/state": return send(res, 200, R.state());
         case "GET /api/check": { const r = await cli(["check", "--json"]); try { return send(res, 200, JSON.parse(r.out)); } catch { return send(res, 200, { error: "check failed" }); } }
@@ -63,6 +67,13 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
         case "POST /api/upgrade": return send(res, 200, { results: (b.paths || []).filter(known).map((p) => R.upgrade(p, { force: !!b.force })) });
         case "POST /api/commit-generated": return send(res, 200, known(b.path) ? R.commitGenerated(b.path) : { ok: false, log: ["project is not registered"] });
         case "POST /api/protocol": return send(res, 200, known(b.path) ? R.enableStartProtocol(b.path) : { ok: false, log: ["project is not registered"] });
+        case "POST /api/jobs": {
+          const { kind, ...params } = b;
+          const reg = ["upgrade", "protocol", "commit"].includes(kind);
+          const need = kind === "upgrade" ? (Array.isArray(params.paths) ? params.paths : [null]) : kind === "protocol" || kind === "commit" ? [params.path] : [];
+          if (reg && (!need.length || !need.every((p) => typeof p === "string" && p && known(p)))) return send(res, 400, { error: "paths must be registered projects" });
+          try { return send(res, 200, { jobId: R.startJob(kind, params, { onDone: onChange }) }); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
+        }
         case "GET /api/settings": return send(res, 200, settingsView());
         case "POST /api/settings": {
           try { R.saveSettings({ autoCommit: b.autoCommit }); } catch (e) { return send(res, 400, { ok: false, error: String(e.message || e) }); }

@@ -4,8 +4,10 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { ROOT } from "./core.mjs";
+import { vendorInto } from "./vendor.mjs";
 import { libraryInfo, compareSemver, latestRemoteVersion, REPO_URL } from "./version.mjs";
 import { GENERATED_PATHS, changelogBetween } from "../update-agent-system.mjs";
 
@@ -94,10 +96,11 @@ export function inspect(path, latest = libraryInfo().version) {
   const c = compareSemver(info.version, latest);
   o.status = c < 0 ? "outdated" : c > 0 ? "ahead" : "current";
   o.runtimes = [existsSync(join(p, ".claude", "agent-system.json")) && "claude", existsSync(join(p, ".codex", "agent-system.json")) && "codex"].filter(Boolean);
-  const g = git(p, "rev-parse", "--abbrev-ref", "HEAD");
-  o.git = g.status === 0;
+  // works for a repository with no commits yet too (HEAD is unborn there, so rev-parse HEAD would fail)
+  o.git = git(p, "rev-parse", "--is-inside-work-tree").stdout.trim() === "true";
   if (o.git) {
-    o.branch = g.stdout.trim();
+    const br = git(p, "symbolic-ref", "--short", "-q", "HEAD");
+    o.branch = br.status === 0 ? br.stdout.trim() : "(detached)";
     o.dirtyGenerated = git(p, "status", "--porcelain", "--untracked-files=no", "--", ...generatedPaths(o.runtimes)).stdout.split("\n").filter(Boolean).length;
     o.dirtyTotal = git(p, "status", "--porcelain").stdout.split("\n").filter(Boolean).length;
   }
@@ -225,6 +228,15 @@ export function enableStartProtocol(path) {
   const p = norm(path);
   const log = [];
   if (!hasInstall(p)) return { ok: false, log: ["not an installed project"] };
+  addProtocolMarkers(p, log);
+  const s = join(p, ".agent-system", "scripts");
+  let ok = run("sync-agents", join(s, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], log);
+  ok = ok && run("enable session-context (Claude)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--apply", "--only", "session-context"], log);
+  if (existsSync(join(p, ".codex"))) ok = ok && run("enable session-context (Codex)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--codex", "--apply", "--only", "session-context"], log);
+  return { ok, log };
+}
+
+function addProtocolMarkers(p, log) {
   const block = "## Старт кожної сесії / гілки\n<!-- start-protocol:start -->\n<!-- start-protocol:end -->\n\n";
   for (const f of ["CLAUDE.md", "AGENTS.md"]) {
     const file = join(p, f);
@@ -238,11 +250,6 @@ export function enableStartProtocol(path) {
     writeFileSync(file, crlf ? next.replace(/\n/g, "\r\n") : next);
     log.push(`${f}: markers added`);
   }
-  const s = join(p, ".agent-system", "scripts");
-  let ok = run("sync-agents", join(s, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], log);
-  ok = ok && run("enable session-context (Claude)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--apply", "--only", "session-context"], log);
-  if (existsSync(join(p, ".codex"))) ok = ok && run("enable session-context (Codex)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--codex", "--apply", "--only", "session-context"], log);
-  return { ok, log };
 }
 
 export function newProject(dir, { name, profile = "full", summary } = {}) {
@@ -299,6 +306,287 @@ export function commitGenerated(path) {
   const staged = git(p, "diff", "--cached", "--name-only", "--", ...paths).stdout.split("\n").filter(Boolean);
   if (!staged.length) return { ok: true, log: ["nothing to commit in generated files"] };
   const ident = git(p, "config", "user.email").stdout.trim() ? [] : ["-c", "user.name=agent-system", "-c", "user.email=agent-system@localhost"];
-  const r = g(...ident, "-c", "core.autocrlf=false", "commit", "-q", "-m", `chore: agent-system v${o.version}`, "--", ...paths);
+  // A repository with no commits yet cannot do a partial (pathspec) commit: commit the index, but only if it holds nothing but our files.
+  const hasHead = git(p, "rev-parse", "--verify", "-q", "HEAD").status === 0;
+  if (!hasHead && !git(p, "diff", "--cached", "--name-only").stdout.split("\n").filter(Boolean).every((x) => staged.includes(x))) return { ok: false, log: [...log, "the repository has no commits yet and other files are staged — commit them first"] };
+  const r = g(...ident, "-c", "core.autocrlf=false", "commit", "-q", "-m", `chore: agent-system v${o.version}`, ...(hasHead ? ["--", ...paths] : []));
   return { ok: r.status === 0, files: staged.length, log };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Background jobs: the same operations as above, but non-blocking and with step-by-step progress.
+// Kept in memory (last 20). Children run via async spawn; vendoring yields between files.
+// ---------------------------------------------------------------------------------------------
+const jobs = new Map();
+const fracs = new WeakMap(); // running step -> 0..1 credit toward `percent`
+let jobSeq = 0;
+
+function spawnA(cmd, args, { cwd, onLine } = {}) {
+  return new Promise((done) => {
+    let stdout = "", stderr = "", buf = "";
+    let c;
+    try { c = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true }); } catch (e) { return done({ status: 1, stdout, stderr: String(e.message), out: String(e.message) }); }
+    c.stdout.on("data", (d) => {
+      const s = d.toString();
+      stdout += s;
+      if (!onLine) return;
+      buf += s;
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i).replace(/\r$/, "")); buf = buf.slice(i + 1); }
+    });
+    c.stderr.on("data", (d) => { stderr += d.toString(); });
+    c.on("error", (e) => done({ status: 1, stdout, stderr: stderr + e.message, out: `${stdout}${stderr}${e.message}` }));
+    c.on("close", (code) => { if (onLine && buf) onLine(buf); done({ status: code, stdout, stderr, out: `${stdout}${stderr}` }); });
+  });
+}
+const gitA = (cwd, ...args) => spawnA("git", args, { cwd });
+const lastLine = (t) => String(t || "").split("\n").map((l) => l.trim()).filter(Boolean).pop() || "";
+
+export async function commitGeneratedAsync(path) {
+  const p = norm(path);
+  const o = inspect(p);
+  if (!o.git) return { ok: false, log: ["not a git repository"] };
+  const paths = generatedPaths(o.runtimes).filter((g) => existsSync(join(p, g)));
+  const log = [];
+  const g = async (...a) => { const r = await gitA(p, ...a); const out = (r.stdout || r.stderr || "").trim(); log.push(`$ git ${a.slice(0, 3).join(" ")}${out ? `\n${out}` : ""}`); return r; };
+  await g("add", "--", ...paths);
+  const staged = (await gitA(p, "diff", "--cached", "--name-only", "--", ...paths)).stdout.split("\n").filter(Boolean);
+  if (!staged.length) return { ok: true, log: ["nothing to commit in generated files"] };
+  const ident = (await gitA(p, "config", "user.email")).stdout.trim() ? [] : ["-c", "user.name=agent-system", "-c", "user.email=agent-system@localhost"];
+  const hasHead = (await gitA(p, "rev-parse", "--verify", "-q", "HEAD")).status === 0;
+  if (!hasHead && !(await gitA(p, "diff", "--cached", "--name-only")).stdout.split("\n").filter(Boolean).every((x) => staged.includes(x))) return { ok: false, log: [...log, "the repository has no commits yet and other files are staged — commit them first"] };
+  const r = await g(...ident, "-c", "core.autocrlf=false", "commit", "-q", "-m", `chore: agent-system v${o.version}`, ...(hasHead ? ["--", ...paths] : []));
+  return { ok: r.status === 0, files: staged.length, log };
+}
+
+const GEN = "Генерація агентів і навичок";
+const VENDOR_LABELS = ["Перевірка проєкту та незакомічених змін", "Видалення старих файлів оркестратора", "Встановлення нових файлів оркестратора", `${GEN} (Claude / Codex)`, "Перевірка конфігурації"];
+const COMMIT_STEP = "Автокоміт згенерованих файлів";
+const NEW_LABELS = ["Створення папки та git init", "Встановлення файлів оркестратора", GEN, "Перевірка конфігурації", "Перший коміт"];
+const PROTOCOL_LABELS = ["Додавання маркерів у CLAUDE.md / AGENTS.md", GEN, "Увімкнення хука session-context"];
+const COMMIT_LABELS = ["Коміт згенерованих файлів оркестратора"];
+
+function touch(job) {
+  let n = 0;
+  for (const s of job.steps) n += s.status === "done" || s.status === "skipped" ? 1 : s.status === "running" ? fracs.get(s) || 0 : 0;
+  job.percent = job.status === "running" ? Math.min(99, Math.floor((100 * n) / (job.steps.length || 1))) : 100;
+  const r = job.steps.find((s) => s.status === "running");
+  if (r) job.current = { project: r.project, label: r.label };
+}
+function st(job, i, status, detail) {
+  const s = job.steps[i];
+  s.status = status;
+  if (detail !== undefined) s.detail = detail;
+  touch(job);
+}
+function skip(job, from, to) {
+  for (let i = from; i <= to; i++) if (job.steps[i].status === "pending") job.steps[i].status = "skipped";
+  touch(job);
+}
+
+// Runs one child step: marks it running/done/error (detail = last output line on failure), skips the rest of the project on failure.
+async function stepRun(job, i, last, label, script, args, emit) {
+  st(job, i, "running");
+  const r = await spawnA(process.execPath, [script, ...args]);
+  const out = r.out.trim();
+  emit(`$ ${label}${out ? `\n${out}` : ""}`);
+  if (r.status === 0) { st(job, i, "done"); return true; }
+  st(job, i, "error", lastLine(out) || `${label} failed`);
+  skip(job, i + 1, last);
+  return false;
+}
+
+// install (profile) / upgrade (force, autoCommit) of ONE project; steps base..base+4 (+5 with the auto-commit step).
+async function vendorFlow(job, base, p, { install = false, profile, force = false, autoCommit = false }) {
+  const last = base + (autoCommit ? 5 : 4);
+  const log = [];
+  const emit = (m) => { log.push(m); job.log.push(m); };
+  const finish = (res) => { job.results.push({ ...res, log }); return res.ok; };
+  const fail = (i, reason, res) => { st(job, i, "error", reason); skip(job, i + 1, last); emit(reason); return finish({ ok: false, ...res }); };
+  st(job, base, "running");
+  let before = null;
+  if (install) {
+    if (!existsSync(p)) return fail(base, `${p} does not exist`, {});
+  } else {
+    before = inspect(p);
+    if (before.status === "missing" || before.status === "not-installed") return fail(base, `not an installed project (${before.status})`, { path: p });
+    if (before.status === "current" && !force) {
+      st(job, base, "done", "already up to date");
+      skip(job, base + 1, last);
+      emit("already up to date");
+      return finish({ ok: true, path: p, from: before.version, to: before.version });
+    }
+    if (before.dirtyGenerated && !force) return fail(base, `generated files have uncommitted changes (${before.dirtyGenerated}) — commit or restore them first`, { path: p, from: before.version });
+  }
+  st(job, base, "done");
+
+  st(job, base + 1, "running");
+  const vlog = [];
+  try {
+    await vendorInto(p, {
+      log: (m) => vlog.push(m),
+      onProgress: ({ phase, done, total }) => {
+        if (phase === "remove") return;
+        const s = job.steps[base + 2];
+        if (job.steps[base + 1].status === "running") { st(job, base + 1, "done"); st(job, base + 2, "running"); }
+        s.detail = `${done} з ${total} файлів`;
+        fracs.set(s, total ? done / total : 1);
+        touch(job);
+      },
+    });
+  } catch (e) {
+    const i = job.steps[base + 2].status === "running" ? base + 2 : base + 1;
+    return fail(i, String(e.message || e), install ? {} : { path: p, from: before.version });
+  }
+  if (job.steps[base + 1].status === "running") st(job, base + 1, "done");
+  st(job, base + 2, "done");
+  emit(`$ vendor-into\n${vlog.join("\n")}`);
+
+  const sync = join(p, ".agent-system", "scripts");
+  let ok = await stepRun(job, base + 3, last, "sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...(install ? (profile ? ["--profile", profile] : []) : targetArgs(p))], emit);
+  ok = ok && await stepRun(job, base + 4, last, "validate-config", join(sync, "validate-config.mjs"), ["--project", p, ...targetArgs(p)], emit);
+  if (install) {
+    if (ok) register(p);
+    return finish({ ok });
+  }
+  const after = inspect(p);
+  let committed = false;
+  if (autoCommit) {
+    if (ok && after.version !== before.version && after.git) {
+      st(job, last, "running");
+      const c = await commitGeneratedAsync(p);
+      emit(["auto-commit generated files", ...c.log].join("\n"));
+      committed = !!c.ok && !!c.files;
+      if (c.ok) st(job, last, "done", c.files ? `${c.files} файлів` : "нічого комітити");
+      else st(job, last, "error", lastLine(c.log.join("\n")) || "commit failed");
+    } else skip(job, last, last);
+  }
+  return finish({ ok, path: p, from: before.version, to: after.version, committed });
+}
+
+async function protocolFlow(job, p) {
+  const log = [];
+  const emit = (m) => { log.push(m); job.log.push(m); };
+  if (!hasInstall(p)) {
+    st(job, 0, "error", "not an installed project");
+    skip(job, 1, 2);
+    emit("not an installed project");
+    return job.results.push({ ok: false, log });
+  }
+  st(job, 0, "running");
+  const mlog = [];
+  addProtocolMarkers(p, mlog);
+  mlog.forEach(emit);
+  st(job, 0, "done");
+  const s = join(p, ".agent-system", "scripts");
+  let ok = await stepRun(job, 1, 2, "sync-agents", join(s, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], emit);
+  if (ok) {
+    st(job, 2, "running");
+    const runs = [["enable session-context (Claude)", ["--project", p, "--apply", "--only", "session-context"]]];
+    if (existsSync(join(p, ".codex"))) runs.push(["enable session-context (Codex)", ["--project", p, "--codex", "--apply", "--only", "session-context"]]);
+    for (const [label, args] of runs) {
+      const r = await spawnA(process.execPath, [join(s, "apply-hook-settings.mjs"), ...args]);
+      const out = r.out.trim();
+      emit(`$ ${label}${out ? `\n${out}` : ""}`);
+      if (r.status !== 0) { ok = false; st(job, 2, "error", lastLine(out) || `${label} failed`); break; }
+    }
+    if (ok) st(job, 2, "done");
+  }
+  job.results.push({ ok, log });
+}
+
+async function newFlow(job, dir, { name, profile = "full", summary }) {
+  const args = [join(ROOT, "scripts", "new-project.mjs"), dir, "--profile", profile];
+  if (name) args.push("--name", name);
+  if (summary) args.push("--summary", summary);
+  const marks = [/^• git init/, /^• vendoring/, /^• sync/, /^• validating/, /^• first commit/];
+  st(job, 0, "running");
+  const r = await spawnA(process.execPath, args, {
+    onLine: (line) => {
+      const k = marks.findIndex((m) => m.test(line));
+      if (k < 0) return;
+      for (let i = 0; i < k; i++) if (job.steps[i].status !== "done") st(job, i, "done");
+      st(job, k, "running");
+    },
+  });
+  const out = r.out.trim();
+  job.log.push(out);
+  if (r.status === 0) {
+    job.steps.forEach((s, i) => { if (s.status !== "done") st(job, i, "done"); });
+    register(dir);
+  } else {
+    const i = job.steps.findIndex((s) => s.status === "running");
+    const msg = out.split("\n").find((l) => l.startsWith("✗")) || lastLine(out) || "new-project failed";
+    st(job, i < 0 ? 0 : i, "error", msg);
+    skip(job, 0, job.steps.length - 1);
+  }
+  job.results.push({ ok: r.status === 0, log: [out] });
+}
+
+async function commitFlow(job, p) {
+  st(job, 0, "running");
+  const res = await commitGeneratedAsync(p);
+  job.log.push(...res.log);
+  job.results.push(res);
+  if (res.ok) st(job, 0, "done", res.files ? `${res.files} файлів` : "нічого комітити");
+  else st(job, 0, "error", lastLine(res.log.join("\n")) || "commit failed");
+}
+
+const isStr = (v) => typeof v === "string" && v.trim() !== "";
+
+// kind: upgrade {paths, force?} | install {path, profile?} | new {dir, name?, profile?, summary?} | protocol {path} | commit {path}
+// Throws on invalid input. onDone (optional) runs once when the job has finished.
+export function startJob(kind, params = {}, { onDone } = {}) {
+  const proj = (p) => basename(norm(p));
+  let defs, run;
+  if (kind === "upgrade") {
+    if (!Array.isArray(params.paths) || !params.paths.length || !params.paths.every(isStr)) throw new Error("paths must be a non-empty array of strings");
+    const paths = params.paths.map(norm);
+    const autoCommit = loadSettings().autoCommit === "auto";
+    const labels = autoCommit ? [...VENDOR_LABELS, COMMIT_STEP] : VENDOR_LABELS;
+    defs = paths.flatMap((p) => labels.map((label) => ({ project: proj(p), label })));
+    run = async (job) => { for (let k = 0; k < paths.length; k++) await vendorFlow(job, k * labels.length, paths[k], { force: !!params.force, autoCommit }); };
+  } else if (kind === "install") {
+    if (!isStr(params.path)) throw new Error("path is required");
+    const p = norm(params.path);
+    defs = VENDOR_LABELS.map((label) => ({ project: proj(p), label }));
+    run = (job) => vendorFlow(job, 0, p, { install: true, profile: params.profile });
+  } else if (kind === "new") {
+    if (!isStr(params.dir)) throw new Error("dir is required");
+    const d = norm(params.dir);
+    defs = NEW_LABELS.map((label) => ({ project: proj(d), label }));
+    run = (job) => newFlow(job, d, params);
+  } else if (kind === "protocol" || kind === "commit") {
+    if (!isStr(params.path)) throw new Error("path is required");
+    const p = norm(params.path);
+    defs = (kind === "protocol" ? PROTOCOL_LABELS : COMMIT_LABELS).map((label) => ({ project: proj(p), label }));
+    run = (job) => (kind === "protocol" ? protocolFlow(job, p) : commitFlow(job, p));
+  } else throw new Error(`unknown job kind "${kind}"`);
+
+  const job = {
+    id: `${Date.now().toString(36)}${(++jobSeq).toString(36)}${randomBytes(3).toString("hex")}`,
+    kind, status: "running", percent: 0, current: { project: null, label: "" },
+    steps: defs.map((d) => ({ project: d.project, label: d.label, status: "pending" })),
+    results: [], log: [], startedAt: new Date().toISOString(),
+  };
+  jobs.set(job.id, job);
+  while (jobs.size > 20) jobs.delete(jobs.keys().next().value);
+  touch(job);
+  setImmediate(async () => {
+    let err = null;
+    try { await run(job); } catch (e) { err = e; }
+    for (const s of job.steps) {
+      if (s.status === "running") { s.status = "error"; s.detail = String(err?.message || err || "interrupted"); } else if (s.status === "pending") s.status = "skipped";
+    }
+    const failed = job.steps.find((s) => s.status === "error");
+    job.status = failed || err ? "error" : "done";
+    job.current = { project: null, label: job.status === "done" ? "Готово" : String(failed?.detail || err?.message || err || "Помилка") };
+    job.finishedAt = new Date().toISOString();
+    touch(job);
+    if (err) job.log.push(String(err.stack || err));
+    try { onDone?.(job); } catch { /* host callback must never break the runner */ }
+  });
+  return job.id;
+}
+
+export const getJob = (id) => jobs.get(id) || null;

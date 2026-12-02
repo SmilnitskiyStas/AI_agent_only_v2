@@ -104,6 +104,7 @@ step(`sync (profile: ${profile})`);
 const sync = join(dir, ".agent-system/scripts/sync-agents.mjs");
 node(sync, "--project", dir, "--profile", profile);
 node(join(dir, ".agent-system/scripts/sync-agents.mjs"), "--project", dir, "--check");
+step("validating config");
 node(join(dir, ".agent-system/scripts/validate-config.mjs"), "--project", dir);
 node(join(dir, ".agent-system/hooks/scripts/lib/memory-bank.mjs"), "init", "--cwd", dir);
 const applyHooks = join(dir, ".agent-system/scripts/apply-hook-settings.mjs");

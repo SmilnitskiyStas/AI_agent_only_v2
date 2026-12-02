@@ -284,3 +284,170 @@ test("settings reports the shell version in the checkout and whether the install
   assert.equal((await ask(undefined)).outdated, false, "browser mode: nothing installed to compare");
   rmSync(home, { recursive: true, force: true });
 });
+
+// ---- background jobs (progress) ----
+const jobEnv = async (prefix) => {
+  const home = mkdtempSync(join(tmpdir(), `${prefix}-home-`));
+  const base = mkdtempSync(join(tmpdir(), `${prefix}-proj-`));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  const { startUi } = await import("../../scripts/ui-server.mjs");
+  const port = 5100 + Math.floor(Math.random() * 800);
+  let finished = 0;
+  const { server, link } = await startUi({ port, open: false, onChange: () => { finished++; } });
+  const h = { "x-token": new URL(link).searchParams.get("t"), "content-type": "application/json" };
+  const api = (method, path, body) => fetch(`http://127.0.0.1:${port}${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  const poll = async (jobId) => {
+    const seen = [];
+    for (let i = 0; i < 2400; i++) {
+      const j = await (await api("GET", `/api/jobs/${jobId}`)).json();
+      seen.push(j);
+      if (j.status !== "running") return seen;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error("job did not finish");
+  };
+  const oldProject = (name) => {
+    const proj = join(base, name);
+    mkdirSync(proj);
+    const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj, encoding: "utf8" });
+    git("init", "-q", "-b", "main");
+    assert.ok(R.install(proj).ok);
+    git("add", "-A"); git("commit", "-q", "-m", "base");
+    writeFileSync(join(proj, ".agent-system/VERSION"), "1.0.0\n");
+    git("commit", "-qam", "old version");
+    return proj;
+  };
+  const done = () => { server.close(); rmSync(home, { recursive: true, force: true }); rmSync(base, { recursive: true, force: true }); };
+  return { R, api, poll, oldProject, base, done, finished: () => finished };
+};
+
+test("job upgrade: steps, monotonic percent, N з M detail, result equals the sync upgrade", async () => {
+  const t = await jobEnv("job1");
+  try {
+    const a = t.oldProject("alpha");
+    const b = t.oldProject("beta");
+    const sync = t.R.upgrade(b);
+    const r = await t.api("POST", "/api/jobs", { kind: "upgrade", paths: [a] });
+    assert.equal(r.status, 200);
+    const seen = await t.poll((await r.json()).jobId);
+    const job = seen[seen.length - 1];
+    assert.equal(job.status, "done");
+    assert.equal(job.percent, 100);
+    assert.equal(job.current.label, "Готово");
+    assert.ok(job.finishedAt);
+    assert.deepEqual(job.steps.map((s) => s.label), [
+      "Перевірка проєкту та незакомічених змін", "Видалення старих файлів оркестратора", "Встановлення нових файлів оркестратора",
+      "Генерація агентів і навичок (Claude / Codex)", "Перевірка конфігурації",
+    ]);
+    assert.ok(job.steps.every((s) => s.status === "done" && s.project === "alpha"));
+    assert.match(job.steps[2].detail, /^\d+ з \d+ файлів$/);
+    const [n, m] = job.steps[2].detail.split(" ").filter((x) => x !== "з").slice(0, 2).map(Number);
+    assert.equal(n, m);
+    for (let i = 1; i < seen.length; i++) assert.ok(seen[i].percent >= seen[i - 1].percent, "percent never goes back");
+    const res = job.results[0];
+    assert.deepEqual({ ok: res.ok, from: res.from, to: res.to, committed: res.committed }, { ok: sync.ok, from: sync.from, to: sync.to, committed: sync.committed });
+    assert.equal(res.path, resolve(a));
+    assert.equal(t.R.inspect(a).version, version);
+    await new Promise((r2) => setTimeout(r2, 100));
+    assert.ok(t.finished() >= 1, "onChange fired");
+  } finally { t.done(); }
+});
+
+test("job upgrade: a blocked project errors, its later steps are skipped, the next project still updates", async () => {
+  const t = await jobEnv("job2");
+  try {
+    const a = t.oldProject("blocked");
+    const b = t.oldProject("fine");
+    writeFileSync(join(a, ".claude/agent-system.json"), "{}\n");
+    const r = await t.api("POST", "/api/jobs", { kind: "upgrade", paths: [a, b] });
+    const seen = await t.poll((await r.json()).jobId);
+    const job = seen[seen.length - 1];
+    assert.equal(job.status, "error");
+    assert.equal(job.percent, 100);
+    const blocked = job.steps.filter((s) => s.project === "blocked");
+    assert.equal(blocked[0].status, "error");
+    assert.ok(blocked[0].detail.includes("uncommitted"));
+    assert.ok(blocked.slice(1).every((s) => s.status === "skipped"));
+    assert.ok(job.steps.filter((s) => s.project === "fine").every((s) => s.status === "done"));
+    assert.equal(job.results[0].ok, false);
+    assert.equal(job.results[1].ok, true);
+    assert.equal(t.R.inspect(b).version, version);
+    assert.equal(t.R.inspect(a).version, "1.0.0");
+  } finally { t.done(); }
+});
+
+test("job new and install produce steps and working projects", async () => {
+  const t = await jobEnv("job3");
+  try {
+    const dir = join(t.base, "fresh");
+    let r = await t.api("POST", "/api/jobs", { kind: "new", dir, name: "Fresh" });
+    let job = (await t.poll((await r.json()).jobId)).pop();
+    assert.equal(job.status, "done");
+    assert.equal(job.percent, 100);
+    assert.deepEqual(job.steps.map((s) => s.label), ["Створення папки та git init", "Встановлення файлів оркестратора", "Генерація агентів і навичок", "Перевірка конфігурації", "Перший коміт"]);
+    assert.ok(job.steps.every((s) => s.status === "done" && s.project === "fresh"));
+    assert.equal(t.R.inspect(dir).status, "current");
+    assert.ok(existsSync(join(dir, ".claude/agents")));
+
+    const ex = join(t.base, "existing");
+    mkdirSync(ex);
+    spawnSync("git", ["init", "-q", "-b", "main"], { cwd: ex });
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init"], { cwd: ex });
+    r = await t.api("POST", "/api/jobs", { kind: "install", path: ex });
+    job = (await t.poll((await r.json()).jobId)).pop();
+    assert.equal(job.status, "done");
+    assert.equal(job.steps.length, 5);
+    assert.equal(t.R.inspect(ex).status, "current");
+    assert.ok(t.R.loadRegistry().projects.some((p) => p.name === "existing"));
+
+    r = await t.api("POST", "/api/jobs", { kind: "commit", path: ex });
+    job = (await t.poll((await r.json()).jobId)).pop();
+    assert.equal(job.status, "done");
+    assert.equal(job.steps.length, 1);
+    assert.ok(job.results[0].ok && job.results[0].files > 0);
+
+    r = await t.api("POST", "/api/jobs", { kind: "protocol", path: ex });
+    job = (await t.poll((await r.json()).jobId)).pop();
+    assert.equal(job.steps.length, 3);
+    assert.ok(job.steps.every((s) => s.status === "done"), JSON.stringify(job.steps));
+  } finally { t.done(); }
+});
+
+test("jobs api: unknown id is 404, bad input is 400", async () => {
+  const t = await jobEnv("job4");
+  try {
+    assert.equal((await t.api("GET", "/api/jobs/nope")).status, 404);
+    assert.equal((await t.api("POST", "/api/jobs", { kind: "bogus" })).status, 400);
+    assert.equal((await t.api("POST", "/api/jobs", { kind: "upgrade", paths: [join(t.base, "unregistered")] })).status, 400);
+    assert.equal((await t.api("POST", "/api/jobs", { kind: "commit" })).status, 400);
+    assert.equal((await t.api("POST", "/api/jobs", { kind: "install" })).status, 400);
+    assert.equal((await t.api("POST", "/api/jobs", { kind: "new" })).status, 400);
+  } finally { t.done(); }
+});
+
+test("commitGenerated works in a repository that has no commits yet (and refuses when other files are staged)", async () => {
+  const home = mkdtempSync(join(tmpdir(), "reg-home5-"));
+  const base = mkdtempSync(join(tmpdir(), "reg-proj5-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  const git = (cwd, ...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd, encoding: "utf8" });
+  const fresh = join(base, "fresh");
+  mkdirSync(fresh);
+  git(fresh, "init", "-q", "-b", "main");
+  assert.ok(R.install(fresh).ok);
+  const r = R.commitGenerated(fresh);
+  assert.ok(r.ok && r.files > 0, JSON.stringify(r.log));
+  assert.equal(git(fresh, "status", "--porcelain", "--untracked-files=no").stdout.trim(), "");
+  const other = join(base, "other");
+  mkdirSync(other);
+  git(other, "init", "-q", "-b", "main");
+  assert.ok(R.install(other).ok);
+  writeFileSync(join(other, "mine.txt"), "x\n");
+  git(other, "add", "mine.txt");
+  const refused = await R.commitGeneratedAsync(other);
+  assert.equal(refused.ok, false);
+  assert.ok(refused.log.join(" ").includes("no commits yet"));
+  rmSync(home, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true });
+});
