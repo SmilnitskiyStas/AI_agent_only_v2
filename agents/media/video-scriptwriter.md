@@ -43,6 +43,7 @@ skills:
   - video/write-video-script
   - video/design-story
   - video/engineer-hook-and-cta
+  - video/produce-video
 preload_skills: []
 runtime_hints:
   max_turns: 30

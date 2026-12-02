@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Fix: skill `produce-video` встановлюється в проєкти з ролями чи профілем, де є `video-scriptwriter` (раніше жоден агент на нього не посилався, і фільтр skills його відсіював).
+
 ## 2.14.0
 
 - Конвеєр YouTube-відео: агенти `youtube-analyst`, `voice-director`, `youtube-packager`; 9 skills у `skills/video/` (аналіз каналу й відео, сюжет, зачіпка й заклик, анімаційні кадри, озвучка, обкладинка, метадані, `produce-video`); `video-scriptwriter`, `storyboard-artist`, `video-editor` — версія 2.
