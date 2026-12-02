@@ -10,6 +10,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
+- App: the event log (Журнал) can be collapsed/expanded with a button; the choice is remembered.
 - App: live progress for install / update / new project / enable protocol / commit — a progress bar, the current action (e.g. "removing old orchestrator files", "installing new files — 120 з 205") and a per-project step list. Background jobs API `POST /api/jobs`, `GET /api/jobs/<id>`; the copy logic moved to `scripts/lib/vendor.mjs` (vendor-into CLI unchanged).
 - Fix: `commitGenerated` and the git detection work in a repository with no commits yet.
 - Product scope: the installable desktop app only; the browser launcher `agent-system-ui.cmd` is removed (the local server is an internal part of the app).

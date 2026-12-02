@@ -104,7 +104,7 @@
   </div>
 
   <div class="card hide" id="notes"><h2 id="notesT"></h2><pre id="notesB"></pre></div>
-  <div class="card hide" id="logC"><h2>Журнал</h2><pre id="log"></pre></div>
+  <div class="card hide" id="logC"><div class="top" style="align-items:center"><h2 style="margin:0">Журнал</h2><button id="logToggle" aria-expanded="true" aria-controls="log">Сховати</button></div><pre id="log"></pre></div>
   </div>
 
   <div id="setView" class="hide">
@@ -125,7 +125,15 @@ const STATUS = { current: "актуальна", outdated: "застаріла", 
 let S = { projects: [] };
 const selected = new Set();
 
+function setLogOpen(open) {
+  $("log").classList.toggle("hide", !open);
+  $("logToggle").textContent = open ? "Сховати" : "Показати";
+  $("logToggle").setAttribute("aria-expanded", String(open));
+  try { localStorage.setItem("logOpen", open ? "1" : "0"); } catch { /* storage unavailable */ }
+}
 function log(text) { $("logC").classList.remove("hide"); $("log").textContent = text; }
+$("logToggle").onclick = () => setLogOpen($("log").classList.contains("hide"));
+try { if (localStorage.getItem("logOpen") === "0") setLogOpen(false); } catch { /* default: open */ }
 const say = (r) => log((r.results ? r.results.flatMap((x) => [`${x.ok ? "✓" : "✗"} ${x.path}  ${x.from || ""}${x.to && x.to !== x.from ? " → " + x.to : ""}`, ...x.log.map((l) => "   " + l)]) : r.log || []).join("\n"));
 
 function protoCell(p) {
@@ -165,7 +173,7 @@ function render() {
 let busy = false;
 function sync() {
   $("upgrade").disabled = !selected.size; $("upgrade").textContent = selected.size ? `Оновити вибрані (${selected.size})` : "Оновити вибрані";
-  if (busy) document.querySelectorAll("#projView button").forEach((b) => b.disabled = true);
+  if (busy) document.querySelectorAll("#projView button").forEach((b) => { if (b.id !== "logToggle") b.disabled = true; });
 }
 
 async function load() { S = await api("/api/state"); for (const p of [...selected]) if (!S.projects.some((x) => x.path === p)) selected.delete(p); render(); }
