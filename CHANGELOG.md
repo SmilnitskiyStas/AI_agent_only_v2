@@ -10,6 +10,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
+- Агенти для відео та фото (`agents/media/`: video-scriptwriter, storyboard-artist, video-editor, photo-art-director, media-prompt-engineer), 6 skills (`skills/video|photo|media`), роль і набір «Відео та фото» (`--roles media`).
 - Roles: «Налаштування» shows a catalog of roles and agents (description, skills, model tier, handoffs); the role picker has one-click presets (`presets:` in `roles/roles.yaml`) and a preview of what gets installed; `GET /api/roles` adds `presets` and `agents`; fix: «Лише базовий набір» now installs only the base set (`--roles base`) instead of every agent.
 - UI: меню — окрема бічна колонка ліворуч; блок «Ролі агентів» згортається (у «Встановити» й «Новий проєкт» за замовчуванням згорнутий).
 - UI: поля вводу мають контрастну рамку; поля форм стоять поруч.

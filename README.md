@@ -16,8 +16,8 @@ Codex CLI (і в майбутніх runtime) без переписування �
 ## Структура
 
 ```
-agents/            SOURCE OF TRUTH — 22 ролі (control/ engineering/ product/ documentation/)
-skills/            SOURCE — 68 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
+agents/            SOURCE OF TRUTH — 28 ролей (control/ engineering/ product/ media/ documentation/)
+skills/            SOURCE — 81 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
 workflow/          vendor-neutral правила: model routing, task lifecycle, DAG, context,
                    handoff, artifacts, interaction gate, review, escalation, human gates
 schemas/           JSON Schema для agent / task / handoff / artifact / context-package / review / hook
@@ -246,7 +246,7 @@ GitHub-репозиторій (Environment → Repositories) і відкрийт
 
 ## Ролі (склад агентів за професією)
 
-Замість профілю можна обрати ролі зі `roles/roles.yaml`: `developer`, `mobile`, `designer`, `marketer`, `seo`. Проєкт завжди
+Замість профілю можна обрати ролі зі `roles/roles.yaml`: `developer`, `mobile`, `designer`, `marketer`, `seo`, `media`. Проєкт завжди
 отримує базових агентів (task-intake, project-manager, review-orchestrator тощо) плюс агентів обраних ролей.
 
 ```

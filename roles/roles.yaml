@@ -52,6 +52,16 @@ roles:
     agents:
       - seo-specialist
       - copywriter
+  media:
+    title: "Відео та фото"
+    description: "Сценарії, розкадровка, монтаж, фоторежисура та промпти для генерації."
+    agents:
+      - video-scriptwriter
+      - storyboard-artist
+      - video-editor
+      - photo-art-director
+      - media-prompt-engineer
+      - copywriter
 
 presets:
   developer:
@@ -66,6 +76,9 @@ presets:
   marketing:
     title: "Маркетинг і SEO"
     roles: [marketer, seo]
+  media:
+    title: "Відео та фото"
+    roles: [media]
   all:
     title: "Усі ролі"
     roles: [all]

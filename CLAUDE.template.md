@@ -101,6 +101,8 @@ Opus", "do not spawn reviewer".
 | Metadata / structured data / keyword-стратегія | `seo-specialist` |
 | Hero/CTA / friction форм / аналітична таксономія | `cro-specialist` |
 | Копірайтинг / наратив кейсів / блог / локалізація | `copywriter` |
+| Сценарій / розкадровка / монтаж відео | `video-scriptwriter` → `storyboard-artist` → `video-editor` |
+| Фоторежисура / промпти генерації зображень і відео | `photo-art-director` / `media-prompt-engineer` |
 | Живі `.claude/docs/*` і кореневі документи | `documentation-writer` |
 
 ¹ `backend-developer` + `database-engineer` — **альтернатива** `fullstack-developer`, не

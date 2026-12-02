@@ -26,7 +26,7 @@ Runtime-independent procedures. Referenced by `workflow/*.md` policies and by ag
 
 Move as-is from `.claude/skills/<domain>/` (Phase 3):
 `accessibility`, `backend`, `copywriting`, `cro`, `database`, `frontend`, `qa`,
-`security`, `seo`, `ui-ux-design`, plus new `mobile/` (Phase 4).
+`security`, `seo`, `ui-ux-design`, plus new `mobile/` (Phase 4) and `video/`, `photo/`, `media/` (content production).
 
 Stack-neutral where possible; the framework specifics come from a stack pack.
 

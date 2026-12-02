@@ -15,6 +15,7 @@ Never edit the generated files.
 | `control/` | task-intake, requirements-analyst, project-researcher, context-manager, project-architect, project-manager, review-orchestrator, integration-steward |
 | `engineering/` | frontend-developer, backend-developer, fullstack-developer, database-engineer, mobile-developer, devops-engineer, qa-engineer, security-reviewer |
 | `product/` | product-designer, ui-ux-designer, accessibility-specialist, seo-specialist, cro-specialist, copywriter |
+| `media/` | video-scriptwriter, storyboard-artist, video-editor, photo-art-director, media-prompt-engineer |
 | `documentation/` | documentation-writer |
 
 *(control-plane agents task-intake / requirements-analyst / project-researcher /

@@ -7,7 +7,7 @@
 -->
 ---
 id: <kebab-case-id>            # must equal the file name
-category: <control|engineering|product|documentation>
+category: <control|engineering|product|media|documentation>
 version: 1
 summary: <one sentence — what this role does; feeds auto-delegation>
 

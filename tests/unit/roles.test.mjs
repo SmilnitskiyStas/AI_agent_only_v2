@@ -15,7 +15,7 @@ const agentsIn = (proj, runtime) => readdirSync(join(proj, runtime, "agents")).m
 test("loadRoles / resolveRoles: base + chosen, sorted, unique; unknown role errors", () => {
   const d = loadRoles();
   assert.equal(d.base.length, 7);
-  assert.deepEqual(d.roles.map((r) => r.id), ["developer", "mobile", "designer", "marketer", "seo"]);
+  assert.deepEqual(d.roles.map((r) => r.id), ["developer", "mobile", "designer", "marketer", "seo", "media"]);
   assert.deepEqual(resolveRoles([]), [...d.base].sort());
   const r = resolveRoles(["marketer", "seo"]);
   assert.deepEqual(r, [...new Set([...d.base, "copywriter", "cro-specialist", "seo-specialist"])].sort());
@@ -27,7 +27,7 @@ test("loadRoles / resolveRoles: base + chosen, sorted, unique; unknown role erro
 
 test("presets: one-click role sets, `all` expands, unknown role id errors", () => {
   const d = loadRoles();
-  assert.deepEqual(d.presets.map((p) => p.roles), [["developer"], ["mobile"], ["developer", "designer"], ["marketer", "seo"], d.roles.map((r) => r.id), []]);
+  assert.deepEqual(d.presets.map((p) => p.roles), [["developer"], ["mobile"], ["developer", "designer"], ["marketer", "seo"], ["media"], d.roles.map((r) => r.id), []]);
   assert.ok(d.presets.every((p) => p.title));
   assert.throws(() => parsePresets({ x: { roles: ["wizard"] } }, ["seo"]), /preset "x" lists unknown role\(s\): wizard/);
 });
