@@ -37,6 +37,7 @@ Default: cheap (allowed: cheap, standard). Escalation/downgrade: workflow/model-
 ## Skills
 Apply these skills when relevant:
 - `build-storyboard` — Build a storyboard and shot list from an approved video script. Use before shooting, generating or editing footage.
+- `plan-animation-frames` — Plan animation keyframes with timing, layers, camera movement and image count. Use when an approved script will be animated from still images.
 
 ## Handoff
 May hand off to: media-prompt-engineer, video-editor, video-scriptwriter, project-manager. A blocker always goes through project-manager.

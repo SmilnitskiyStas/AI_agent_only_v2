@@ -54,11 +54,14 @@ roles:
       - copywriter
   media:
     title: "Відео та фото"
-    description: "Сценарії, розкадровка, монтаж, фоторежисура та промпти для генерації."
+    description: "Аналіз YouTube, сценарії, розкадровка, озвучка, монтаж, обкладинки й метадані, фоторежисура та промпти."
     agents:
+      - youtube-analyst
       - video-scriptwriter
       - storyboard-artist
+      - voice-director
       - video-editor
+      - youtube-packager
       - photo-art-director
       - media-prompt-engineer
       - copywriter

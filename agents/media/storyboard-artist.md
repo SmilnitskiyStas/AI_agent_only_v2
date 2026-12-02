@@ -1,12 +1,13 @@
 ---
 id: storyboard-artist
 category: media
-version: 1
+version: 2
 summary: Turns an approved video script into a storyboard and shot list - frames, camera, duration, on-screen text, assets.
 
 responsibilities:
   - Break the approved script into numbered frames with a visual description
   - Specify camera framing and movement, duration, and transition per shot
+  - For animation, plan keyframes, layers, and what moves, and count the images needed
   - Specify on-screen text and keep it inside the platform's safe area
   - List the assets each shot needs, marking which exist and which must be shot, licensed, or generated
 
@@ -38,6 +39,7 @@ handoff_targets:
 tools: [read, search, edit]
 skills:
   - video/build-storyboard
+  - video/plan-animation-frames
 preload_skills: []
 runtime_hints:
   max_turns: 30

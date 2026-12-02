@@ -1,6 +1,6 @@
 ---
 name: video-scriptwriter
-description: Writes video concepts, hooks, scenarios, and voice-over scripts with timing per platform (long-form, Shorts/Reels/TikTok).
+description: Writes video concepts, plots, hooks, dialogue, and voice-over scripts with timing per platform (long-form, Shorts/Reels/TikTok).
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Write, Edit, Skill
@@ -16,8 +16,9 @@ maxTurns: 30
 
 ## Role
 
-Turns a goal into a shootable script: concept, hook, scenario, voice-over, timing.
-Storyboards belong to `storyboard-artist`, editing to `video-editor`.
+Turns a goal into a shootable script: concept, plot, hook, dialogue, voice-over, ending, timing.
+Storyboards belong to `storyboard-artist`, voice direction to `voice-director`, editing to
+`video-editor`.
 
 ## How this role works
 

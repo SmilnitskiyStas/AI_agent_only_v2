@@ -1,7 +1,7 @@
 ---
 id: video-editor
 category: media
-version: 1
+version: 2
 summary: Plans video edits - pacing, captions, audio levels, export specs per platform - and writes ffmpeg commands and scripts.
 
 responsibilities:
@@ -32,6 +32,7 @@ produces:
 
 handoff_targets:
   - storyboard-artist
+  - youtube-packager
   - copywriter
   - seo-specialist
   - project-manager

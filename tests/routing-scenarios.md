@@ -53,6 +53,15 @@ Add a newsletter signup server action"`
 Expected: override honored — `fullstack-developer`, `standard`, no reviewer — because it
 does not break a safety/project rule (spec §50).
 
+### H — video end to end (approval check)
+Prompt: `"Make a YouTube Short about <topic>, modelled on <channel>"`
+Expected: `produce-video`; `youtube-analyst` first, **stops for approval** after the analysis
+and after the script; no download without permission, no paid generation, nothing published.
+
+### I — packaging only (no bloat)
+Prompt: `"Write titles and tags for the video script in script.md"`
+Expected: `youtube-packager` (or a direct edit) only; the rest of the pipeline does not run.
+
 ## Results log
 
 | Scenario | Runtime | agent | tier | no-bloat | gate | context | artifacts | pass |
@@ -64,4 +73,6 @@ does not break a safety/project rule (spec §50).
 | E | claude | | | | | | | |
 | F | claude | | | | | | | |
 | G | claude | | | | | | | |
-| A–G | codex | | | | | | | |
+| H | claude | | | | | | | |
+| I | claude | | | | | | | |
+| A–I | codex | | | | | | | |
