@@ -5,6 +5,11 @@ the page at runtime, the shell only changes when `app/main.js`, the icon or the 
 a new installer is needed (`cd app && npm run dist`). Bump `version` in `app/package.json` with every shell
 change; the app compares it with the installed one (Settings → Версії, tray notification).
 
+## 1.2.0 (not built yet)
+
+- NSIS installer shows the current stage (closing check, removing old files, installing new files, shortcuts)
+  and keeps the list of stages visible (`build/installer.nsh`).
+
 ## 1.1.0 (built 2026-12-02)
 
 - Passes `host` to the UI server: autostart toggle in Settings (packaged app) and the shell version.
