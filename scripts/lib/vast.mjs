@@ -13,7 +13,8 @@ import { delimiter, join } from "node:path";
 
 export const VASTAI_VERSION = "1.12.0";
 const LABEL = /^agsys-(\d+)-([a-f0-9]+)$/;
-const DEFAULTS = { maxPricePerHour: null, maxMinutes: 60, minGpuRamGb: 12 };
+const DEFAULTS = { maxPricePerHour: null, maxMinutes: 60, minGpuRamGb: 12, rtxOnly: true };
+export const DEFAULT_IMAGE = "ubuntu:22.04"; // small; Blender is installed by the render step
 
 const dir = () => join(process.env.AGENT_SYSTEM_HOME || join(homedir(), ".agent-system"), "vast");
 const requestsDir = () => join(dir(), "requests");
@@ -79,6 +80,7 @@ export function saveSettings(patch) {
   num("maxPricePerHour", 0.01, 20, true);
   num("maxMinutes", 5, 480);
   num("minGpuRamGb", 4, 200);
+  if (patch.rtxOnly !== undefined) s.rtxOnly = !!patch.rtxOnly;
   mkdirSync(dir(), { recursive: true });
   writeJson(join(dir(), "settings.json"), s);
   return s;
@@ -100,7 +102,7 @@ export async function searchOffers({ disk = 20 } = {}) {
   const query = `num_gpus=1 verified=True rentable=True reliability>0.98 gpu_ram>=${s.minGpuRamGb} dph_total<=${s.maxPricePerHour}`;
   const list = await vastJson(["search", "offers", query, "-o", "dph_total", "--storage", String(disk), "--limit", "200"]);
   // the limit is checked again here: a query the server reads differently must not widen it
-  return (Array.isArray(list) ? list : []).filter((o) => o.dph_total <= s.maxPricePerHour).map(offerView);
+  return (Array.isArray(list) ? list : []).filter((o) => o.dph_total <= s.maxPricePerHour && (!s.rtxOnly || /RTX/i.test(o.gpu_name))).map(offerView);
 }
 
 export async function listInstances() {
@@ -113,14 +115,23 @@ export async function listInstances() {
   });
 }
 
+export async function sshUrl(id) {
+  const out = (await vast(["ssh-url", String(Number(id))])).trim();
+  const url = /ssh:\/\/[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+:\d+/.exec(out)?.[0];
+  if (!url) throw new Error("vastai ssh-url: неочікувана відповідь");
+  return url;
+}
+
 // --- self-destruct ---
 
 // Runs inside the instance. CONTAINER_ID and CONTAINER_API_KEY are provided by Vast.ai (a key limited to
 // this instance). The deadline is absolute, so a reboot does not restart the countdown.
 export function selfDestructScript(deadline) {
   if (!Number.isInteger(deadline)) throw new Error("bad deadline");
-  return `nohup bash -c 'while [ "$(date +%s)" -lt ${deadline} ]; do command -v vastai >/dev/null 2>&1 || pip install --quiet vastai==${VASTAI_VERSION}; sleep 30; done; ` +
-    `while true; do command -v vastai >/dev/null 2>&1 || pip install --quiet vastai==${VASTAI_VERSION}; vastai destroy instance "$CONTAINER_ID" -y --api-key "$CONTAINER_API_KEY"; sleep 60; done' >/var/log/agsys-selfdestruct.log 2>&1 &`;
+  // a bare image has no pip: install it first
+  const ensure = `command -v vastai >/dev/null 2>&1 || { command -v pip3 >/dev/null 2>&1 || { apt-get -o DPkg::Lock::Timeout=300 update && apt-get -o DPkg::Lock::Timeout=300 install -y python3-pip; }; pip3 install --quiet vastai==${VASTAI_VERSION}; }`;
+  return `nohup bash -c 'while [ "$(date +%s)" -lt ${deadline} ]; do ${ensure}; sleep 30; done; ` +
+    `while true; do ${ensure}; vastai destroy instance "$CONTAINER_ID" -y --api-key "$CONTAINER_API_KEY"; sleep 60; done' >/var/log/agsys-selfdestruct.log 2>&1 &`;
 }
 
 // --- launch requests ---
@@ -139,7 +150,7 @@ function pending(id) {
   return r;
 }
 
-export async function createRequest({ offer, image, disk = 20, reason = "", project = process.cwd() }) {
+export async function createRequest({ offer, image = DEFAULT_IMAGE, disk = 20, reason = "", project = process.cwd() }) {
   const offerId = Number(offer), diskGb = Number(disk);
   if (!Number.isInteger(offerId) || offerId <= 0) throw new Error("offer: числовий id з команди offers");
   if (!/^[a-z0-9][a-z0-9._/:@-]{0,200}$/i.test(String(image || ""))) throw new Error("image: назва Docker-образу, наприклад owner/name:tag");
@@ -182,7 +193,7 @@ export async function approveRequest(id) {
     let instanceId = null, error = null;
     try {
       const r = await vastJson(["create", "instance", String(offer.id), "--image", req.image, "--disk", String(req.disk), "--label", label,
-        "--ssh", "--direct", "--cancel-unavail", "--onstart-cmd", selfDestructScript(deadline)]);
+        "--ssh", "--direct", "--cancel-unavail", "--env", "-e NVIDIA_DRIVER_CAPABILITIES=all", "--onstart-cmd", selfDestructScript(deadline)]);
       if (r.success && r.new_contract) instanceId = r.new_contract;
       else error = r.msg || r.error || "інстанс не створено";
     } catch (e) { error = e.message; }

@@ -37,7 +37,7 @@ Default: standard (allowed: cheap, standard). Escalation/downgrade: workflow/mod
 
 ## Skills
 Apply these skills when relevant:
-- `run-vast-gpu` — Work with a rented Vast.ai GPU safely - setup, offers, launch request, results, destroy. Use when images should be generated on a Vast.ai instance.
+- `run-vast-gpu` — Work with a rented Vast.ai GPU safely - setup, offers, launch request, Blender render, destroy. Use when frames should be rendered or generated on a Vast.ai instance.
 
 ## Handoff
 May hand off to: media-prompt-engineer, devops-engineer, project-manager. A blocker always goes through project-manager.

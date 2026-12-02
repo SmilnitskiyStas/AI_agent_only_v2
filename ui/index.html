@@ -592,7 +592,8 @@ function renderVast(v) {
     field("vsPrice", "Макс. ціна за годину, $", v.settings.maxPricePerHour, "0.01"),
     field("vsMinutes", "Самовидалення через, хв", v.settings.maxMinutes, "1"),
     field("vsRam", "Мін. відеопам'ять, ГБ", v.settings.minGpuRamGb, "1"),
-    btn("Зберегти", () => vastAct("/api/vast/settings", { maxPricePerHour: $("vsPrice").value, maxMinutes: $("vsMinutes").value, minGpuRamGb: $("vsRam").value }, "Ліміти збережено"))));
+    btn("Зберегти", () => vastAct("/api/vast/settings", { maxPricePerHour: $("vsPrice").value, maxMinutes: $("vsMinutes").value, minGpuRamGb: $("vsRam").value, rtxOnly: $("vsRtx").checked }, "Ліміти збережено"))),
+    el("div", { className: "opt" }, el("input", { type: "checkbox", id: "vsRtx", checked: v.settings.rtxOnly }), el("label", { htmlFor: "vsRtx", style: "margin:0;color:inherit;font-size:inherit" }, "Лише карти RTX", el("span", { className: "mut" }, "Для рендеру Blender Cycles з OptiX. Після зміни натисніть «Зберегти»."))));
   if (!v.settings.maxPricePerHour) box.append(el("div", { className: "mut", style: "color:var(--warn)" }, "Поки максимальна ціна не задана, пошук і запуск вимкнені."));
   box.append(h("Запити на запуск"));
   const reqs = v.requests.map((r) => [

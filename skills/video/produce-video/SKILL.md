@@ -18,7 +18,7 @@ editing `.gitignore`. Each stage reads the earlier files and writes its own.
 | 2 | Analysis (if there are references) | youtube-analyst | analyze-youtube-channel, analyze-video | `analysis.md`, `style.json` |
 | 3 | Story, hook, ending | video-scriptwriter | design-story, engineer-hook-and-cta | `script.md` |
 | 4 | Frames | storyboard-artist | plan-animation-frames | `storyboard.md` |
-| 5 | Generation prompts | media-prompt-engineer | write-generation-prompts | `prompts.md` |
+| 5 | Frame assets: generation prompts, or Blender/Godot scenes rendered by the project | media-prompt-engineer, gpu-operator | write-generation-prompts, run-vast-gpu | `prompts.md` or rendered frames |
 | 6 | Voice | voice-director | direct-voiceover | `voice.md` |
 | 7 | Edit | video-editor | plan-video-edit | `edit.md` |
 | 8 | Packaging | youtube-packager | design-thumbnail, write-youtube-metadata | `thumbnail.md`, `metadata.md` |

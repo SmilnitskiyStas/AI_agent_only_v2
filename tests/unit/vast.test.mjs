@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const tmp = mkdtempSync(join(tmpdir(), "vast-"));
@@ -22,13 +23,36 @@ else if (a[0] === "create") {
   const label = a[a.indexOf("--label") + 1];
   s.instances.push({ id: 900, label, actual_status: "running", gpu_name: "RTX 3060", dph_total: 0.1 });
   if (s.brokenCreate) { save(); console.log("boom"); } else out({ success: true, new_contract: 900 });
-} else if (a[0] === "destroy") { s.instances = s.instances.filter((i) => i.id !== Number(a[2])); out({ success: true }); }
+} else if (a[0] === "ssh-url") { save(); console.log("ssh://root@ssh1.example.test:2222"); }
+else if (a[0] === "destroy") { s.instances = s.instances.filter((i) => i.id !== Number(a[2])); out({ success: true }); }
 else { save(); console.log("1.12.0"); }
 `);
 
 process.env.AGENT_SYSTEM_HOME = join(tmp, "home");
 process.env.AGENT_SYSTEM_VASTAI = fake;
 const V = await import("../../scripts/lib/vast.mjs");
+const R = await import("../../scripts/lib/render.mjs");
+
+// fake ssh/scp: ssh succeeds unless FAKE_FAIL matches the command; a download writes the asked frames
+const sshLog = join(tmp, "ssh.log");
+const fakeSsh = join(tmp, "ssh.mjs");
+writeFileSync(fakeSsh, `
+import { appendFileSync } from "node:fs";
+const cmd = process.argv.at(-1);
+appendFileSync(${JSON.stringify(sshLog)}, cmd + "\\n");
+if (process.env.FAKE_FAIL && cmd.includes(process.env.FAKE_FAIL)) { console.error("remote error"); process.exit(1); }
+if (cmd.includes("blender -b")) console.log("agsys: rendering with OPTIX");
+`);
+const fakeScp = join(tmp, "scp.mjs");
+writeFileSync(fakeScp, `
+import { writeFileSync } from "node:fs";
+if (process.argv.includes("-r")) for (const n of (process.env.FAKE_FRAMES || "1,2").split(",")) writeFileSync("frame_000" + n + ".png", "png");
+`);
+process.env.AGENT_SYSTEM_SSH = fakeSsh;
+process.env.AGENT_SYSTEM_SCP = fakeScp;
+process.env.HOME = process.env.USERPROFILE = join(tmp, "user"); // known_hosts must not touch the real ~/.ssh
+const blend = join(tmp, "scene.blend");
+writeFileSync(blend, "BLENDER");
 
 const offer = { id: 5, machine_id: 77, gpu_name: "RTX 3060", gpu_ram: 12288, dph_total: 0.1 };
 const reset = (patch = {}) => writeFileSync(state, JSON.stringify({ offers: [offer], instances: [], calls: [], ...patch }));
@@ -104,6 +128,67 @@ test("only our instances are destroyed; the sweep takes expired and stopped ones
   assert.deepEqual(read().instances.map((i) => i.id), [1, 3]);
   assert.deepEqual((await V.destroyAll()).destroyed, [3]);
   assert.deepEqual(read().instances.map((i) => i.id), [1]);
+});
+
+test("only RTX cards are offered unless switched off", async () => {
+  reset({ offers: [{ ...offer, gpu_name: "GTX 1080 Ti" }, { ...offer, id: 9 }] });
+  assert.deepEqual((await V.searchOffers()).map((o) => o.id), [9]);
+  V.saveSettings({ rtxOnly: false });
+  assert.equal((await V.searchOffers()).length, 2);
+  V.saveSettings({ rtxOnly: true });
+});
+
+const ours = () => [{ id: 900, label: `agsys-${Math.floor(Date.now() / 1000) + 600}-ab`, actual_status: "running", dph_total: 0.1 }];
+const render = (out, extra = {}) => R.renderBlender({ instance: 900, blend, frames: "1..2", out: join(tmp, out), connectMinutes: 0, retrySeconds: 0, ...extra });
+const destroyedCalls = () => read().calls.filter((c) => c[0] === "destroy").length;
+
+test("render downloads every frame and destroys the instance", async () => {
+  reset({ instances: ours() });
+  const r = await render("ok");
+  assert.equal(r.frames, 2);
+  assert.equal(r.device, "OPTIX");
+  assert.equal(r.destroyed, true);
+  assert.equal(destroyedCalls(), 1);
+  assert.match(readFileSync(sshLog, "utf8"), /-F PNG -f 1\.\.2/);
+});
+
+test("a failed or incomplete render still destroys; a bad argument touches nothing", async () => {
+  reset({ instances: ours() });
+  await assert.rejects(render("bad", { frames: "1; rm" }), /frames/);
+  await assert.rejects(R.renderBlender({ instance: 900, blend: join(tmp, "none.blend"), frames: "1", out: join(tmp, "x") }), /не знайдено/);
+  assert.equal(destroyedCalls(), 0);
+  process.env.FAKE_FAIL = "blender -b";
+  await assert.rejects(render("fail"), /рендер[\s\S]*знищено/);
+  delete process.env.FAKE_FAIL;
+  assert.equal(destroyedCalls(), 1);
+  reset({ instances: ours() });
+  await assert.rejects(render("partial", { frames: "1..3" }), /бракує: 3[\s\S]*знищено/);
+  assert.equal(destroyedCalls(), 1);
+  reset({ instances: ours() });
+  assert.equal((await render("kept", { keep: true })).destroyed, false);
+  assert.equal(destroyedCalls(), 0);
+});
+
+test("long renders come back in chunks; resume renders only what is missing", async () => {
+  assert.equal(R.frameSpec([1, 2, 3, 7, 9, 10]), "1..3,7,9..10");
+  reset({ instances: ours() });
+  process.env.FAKE_FRAMES = "1";
+  await assert.rejects(render("long", { chunk: 1 }), /Готових кадрів у папці: 1 з 2/);
+  delete process.env.FAKE_FRAMES;
+  reset({ instances: ours() });
+  writeFileSync(sshLog, "");
+  await assert.rejects(render("long"), /--resume/);
+  const r = await render("long", { resume: true });
+  assert.equal(r.frames, 1);
+  assert.match(readFileSync(sshLog, "utf8"), /-f 2\n/);
+});
+
+test("the scripts run on the instance are valid bash", (t) => {
+  for (const script of [V.selfDestructScript(123), R.setupScript()]) {
+    const r = spawnSync("bash", ["-n"], { input: script, encoding: "utf8" });
+    if (r.error) return t.skip("bash is not available");
+    assert.equal(r.status, 0, r.stderr);
+  }
 });
 
 test("input that could reach the command line is validated", async () => {

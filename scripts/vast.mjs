@@ -3,9 +3,11 @@
 // records what is wanted, and the user approves it in the Agent System app.
 //
 //   node scripts/vast.mjs status | offers [--disk 20] | instances | requests
-//   node scripts/vast.mjs request --offer <id> --image <name:tag> [--disk 20] [--reason "..."]
+//   node scripts/vast.mjs request --offer <id> [--image <name:tag>] [--disk 20] [--reason "..."]
+//   node scripts/vast.mjs render --instance <id> --blend <scene.blend> --frames 1..24 --out <empty dir> [--keep] [--resume] [--chunk 100]
 //   node scripts/vast.mjs destroy <instance-id> | destroy-all
 import * as V from "./lib/vast.mjs";
+import { renderBlender } from "./lib/render.mjs";
 
 const [cmd, ...args] = process.argv.slice(2);
 const opt = (n) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined);
@@ -16,12 +18,13 @@ const commands = {
   instances: () => V.listInstances(),
   requests: () => V.listRequests(),
   request: async () => ({ ...(await V.createRequest({ offer: opt("offer"), image: opt("image"), disk: opt("disk") || 20, reason: opt("reason") })), next: "Waiting: the user approves it in the Agent System app (Vast.ai)." }),
+  render: () => renderBlender({ instance: opt("instance"), blend: opt("blend"), frames: opt("frames"), out: opt("out"), keep: args.includes("--keep"), resume: args.includes("--resume"), chunk: opt("chunk") || 100, log: (m) => console.error(m) }),
   destroy: () => V.destroyInstance(args[0]),
   "destroy-all": () => V.destroyAll(),
 };
 
 if (!Object.hasOwn(commands, cmd)) {
-  console.error("usage: vast.mjs status|offers|instances|requests|request|destroy <id>|destroy-all");
+  console.error("usage: vast.mjs status|offers|instances|requests|request|render|destroy <id>|destroy-all");
   process.exit(2);
 }
 try {
