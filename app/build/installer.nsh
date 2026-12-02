@@ -19,6 +19,17 @@ Var pid
   !endif
 !macroend
 
+; an in-app update (--updated) keeps the existing install mode instead of asking again
+!macro customInstallMode
+  ${if} ${isUpdated}
+    ${if} $hasPerUserInstallation == "1"
+      StrCpy $isForceCurrentInstall "1"
+    ${elseif} $hasPerMachineInstallation == "1"
+      StrCpy $isForceMachineInstall "1"
+    ${endif}
+  ${endif}
+!macroend
+
 ; runs right before the previous version is removed
 !macro customCheckAppRunning
   !insertmacro installerStep "Перевірка, чи закрито застосунок..."

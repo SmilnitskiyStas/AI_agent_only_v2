@@ -114,6 +114,20 @@
     <div class="bar" style="margin:0"><button id="refresh">Оновити список</button></div>
   </div>
 
+  <div class="card hide" id="upP">
+    <h2 id="upT" tabindex="-1">Оновлення застосунку</h2>
+    <table><tbody>
+      <tr><th scope="row">Поточна версія</th><td id="upCur">—</td></tr>
+      <tr id="upNewRow"><th scope="row">Нова версія</th><td id="upNew"></td></tr>
+      <tr id="upSizeRow"><th scope="row">Розмір завантаження</th><td id="upSize"></td></tr>
+    </tbody></table>
+    <div id="upNotesBox"><h2 style="margin-top:12px">Що нового</h2><pre id="upNotes" tabindex="0"></pre></div>
+    <div class="bar" id="upBarBox"><div class="pbar"><div class="pfill" id="upFill" role="progressbar" aria-label="Прогрес завантаження" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div><strong id="upPct"></strong></div>
+    <div id="upText" role="status" aria-live="polite" style="margin-top:10px"></div>
+    <div class="mut" id="upHint" style="word-break:normal;margin-top:6px">Під час встановлення застосунок закриється, покаже вікно інсталятора й запуститься знову (наприкінці натисніть кнопку завершення). Інсталятор не підписаний — Windows може попередити.</div>
+    <div class="bar"><button type="button" id="upCheck">Перевірити оновлення</button><button type="button" id="upDownload" class="hide">Завантажити</button><button type="button" id="upInstall" class="hide">Встановити й перезапустити</button><button type="button" class="danger" data-close="upP">Закрити</button></div>
+  </div>
+
   <div id="projView">
 
   <div id="appBanner" class="card banner hide"><span id="appBannerText"></span> <button id="appUpdate">Оновити бібліотеку</button></div>
@@ -551,7 +565,7 @@ async function checkApp() {
   try {
     const c = await api("/api/check");
     $("appBanner").classList.toggle("hide", !c.appUpdate);
-    if (c.appUpdate) $("appBannerText").textContent = `Вийшла нова версія застосунку: v${c.latestRemote} (у вас v${c.library}).`;
+    if (c.appUpdate) $("appBannerText").textContent = `Вийшла нова версія бібліотеки: v${c.latestRemote} (у вас v${c.library}).`;
   } catch { /* offline */ }
 }
 $("appUpdate").onclick = async () => {
@@ -607,6 +621,66 @@ async function removeAgent(id) {
   setMsg(`Агента ${id} видалено. ${REINSTALL_HINT}`);
 }
 
+// ---- Оновлення застосунку ----
+let up = null, upTimer = null;
+const upBtn = el("button", { type: "button", textContent: "Оновлення застосунку", className: "hide" });
+$("side").prepend(upBtn);
+const mb = (n) => `${(n / 1048576).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} МБ`;
+function upMessage(u) {
+  if (u.status === "unavailable") return "Доступно лише у встановленій програмі версії 1.3.0 і новіших; першу таку версію треба встановити вручну.";
+  if (u.status === "checking") return "Перевірка оновлень";
+  if (u.status === "none") return u.noInfo ? "Немає інформації про оновлення." : "Установлена остання версія.";
+  if (u.status === "available") return "Доступне оновлення.";
+  if (u.status === "downloading") return "Завантаження оновлення" + (u.total ? `: ${mb(u.transferred || 0)} з ${mb(u.total)}` : "");
+  if (u.status === "downloaded") return "Оновлення завантажено й готове до встановлення.";
+  if (u.status === "installing") return "Запуск інсталятора, застосунок зараз закриється";
+  if (u.status === "error") return "Помилка: " + u.error;
+  return "Перевірка ще не виконувалась.";
+}
+function upSay(text, bad) { const t = $("upText"); if (t.textContent !== text) t.textContent = text; t.style.color = bad ? "var(--bad)" : ""; }
+function renderUpdate() {
+  const u = up, show = (id, on) => $(id).classList.toggle("hide", !on);
+  upBtn.classList.toggle("hide", !u.version);
+  $("upCur").textContent = u.current || "—";
+  show("upNewRow", u.version); $("upNew").textContent = u.version || "";
+  show("upSizeRow", u.size); $("upSize").textContent = u.size ? mb(u.size) : "";
+  // textContent only: release notes come from the network and are never treated as HTML
+  show("upNotesBox", u.version);
+  const notes = u.notes || "Опис змін відсутній.";
+  if ($("upNotes").textContent !== notes) $("upNotes").textContent = notes;
+  const pct = Math.max(0, Math.min(100, Math.round(u.percent || 0)));
+  show("upBarBox", ["downloading", "downloaded", "installing"].includes(u.status));
+  $("upFill").style.width = pct + "%"; $("upFill").setAttribute("aria-valuenow", pct); $("upPct").textContent = pct + "%";
+  $("upFill").className = "pfill" + (pct === 100 ? " ok" : "");
+  upSay(upMessage(u), u.status === "error");
+  show("upHint", u.version);
+  $("upCheck").disabled = ["unavailable", "checking", "downloading", "downloaded", "installing"].includes(u.status);
+  show("upDownload", u.status === "available" || (u.status === "error" && u.version));
+  show("upInstall", u.status === "downloaded");
+}
+// опитування: часто, поки щось відбувається; інакше раз на хвилину (фонова перевірка в треї)
+async function loadUpdate(path = "/api/app-update", body) {
+  try { up = await api(path, body); renderUpdate(); }
+  catch (e) { if (body) upSay("Помилка: " + e.message, true); }
+  clearTimeout(upTimer);
+  upTimer = setTimeout(loadUpdate, up && ["checking", "downloading", "installing"].includes(up.status) ? 700 : 60000);
+}
+window.openAppUpdate = () => { $("upP").classList.remove("hide"); $("upP").scrollIntoView({ block: "nearest" }); $("upT").focus(); return loadUpdate(); };
+async function checkShell() {
+  await window.openAppUpdate();
+  if (!up || ["unavailable", "downloading", "downloaded", "installing"].includes(up.status)) return;
+  up = { current: up.current, status: "checking" }; renderUpdate();
+  await loadUpdate("/api/app-update/check", {});
+}
+upBtn.onclick = () => window.openAppUpdate();
+$("upCheck").onclick = checkShell;
+$("upDownload").onclick = () => loadUpdate("/api/app-update/download", {});
+$("upInstall").onclick = () => {
+  if (busy) return upSay("Дочекайтеся завершення поточної дії з проєктами.", true);
+  loadUpdate("/api/app-update/install", {});
+};
+addEventListener("focus", () => loadUpdate());
+
 // ---- Налаштування ----
 let setData = null;
 function setMsg(text, bad) { const m = $("setMsg"); m.textContent = text; m.style.color = bad ? "var(--bad)" : "var(--ok)"; }
@@ -632,8 +706,9 @@ function renderSettings() {
     opt("radio", "stCm", "autoCommit", ac === "manual", "Вручну", "Після оновлення файли оркестратора лишаються незакомічені; у меню «Дії» проєкту є пункт «Закомітити оновлення».", () => saveSetting({ autoCommit: "manual" })),
     opt("radio", "stCa", "autoCommit", ac === "auto", "Автоматично", "Після успішного оновлення проєкту комітяться лише згенеровані файли оркестратора, локально, без публікації; ваші файли не чіпаються.", () => saveSetting({ autoCommit: "auto" })));
   const L = d.library;
-  card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (режим розробки)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ Є нова збірка застосунку v${d.app.latest} — потрібен новий інсталятор (скажіть Claude зібрати)`) : (d.app.latest ? el("div", { className: "mut" }, `остання збірка в репозиторії: v${d.app.latest}`) : ""))],
-    ["Бібліотека", el("span", {}, `v${L.version}${L.commit ? " @ " + L.commit.slice(0, 7) : ""}`, el("div", { className: "mut" }, L.root))]]));
+  card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (режим розробки)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ У репозиторії новіша версія застосунку v${d.app.latest} — натисніть «Перевірити оновлення»`) : (d.app.latest ? el("div", { className: "mut" }, `версія в репозиторії: v${d.app.latest}`) : ""))],
+    ["Бібліотека", el("span", {}, `v${L.version}${L.commit ? " @ " + L.commit.slice(0, 7) : ""}`, el("div", { className: "mut" }, L.root))]]),
+    el("div", { className: "bar" }, el("button", { type: "button", textContent: "Перевірити оновлення", onclick: checkShell })));
   card("Ролі агентів", el("div", {}, "Роль — це набір спеціалізованих агентів (наприклад, розробник чи SEO). Базовий набір агентів встановлюється завжди, ролі додаються поверх нього."),
     el("div", {}, "Усі ці агенти працюють як підагенти: їх викликає головна сесія."),
     rolesCatalogView(),
@@ -659,6 +734,7 @@ async function openSettings(on) {
 $("settingsBtn").onclick = () => openSettings(true);
 $("setBack").onclick = () => openSettings(false);
 loadRoles().then(() => { mountPickers(); return load(); }).then(checkApp).catch((e) => log(String(e)));
+loadUpdate();
 </script>
 </body>
 </html>

@@ -741,3 +741,4 @@ export function startJob(kind, params = {}, { onDone } = {}) {
 }
 
 export const getJob = (id) => jobs.get(id) || null;
+export const hasRunningJob = () => [...jobs.values()].some((j) => j.status === "running");

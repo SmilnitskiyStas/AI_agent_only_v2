@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const net = require("node:net");
 const { pathToFileURL } = require("node:url");
 const { spawnSync, execFile } = require("node:child_process");
+const { createUpdater } = require("./updater");
 
 const REPO_URL = "https://github.com/SmilnitskiyStas/AI_agent_only_v2.git";
 const START_HIDDEN = process.argv.includes("--hidden");
@@ -20,6 +21,7 @@ if (!SELFTEST && !app.requestSingleInstanceLock()) { app.quit(); }
 
 let lastCheckAt = 0, pending = false;
 let win = null, tray = null, quitting = false, lib = null, link = null, last = null, checking = false;
+let updater = null;
 
 // ---------- config (userData/config.json) ----------
 const cfgFile = () => path.join(app.getPath("userData"), "config.json");
@@ -36,13 +38,17 @@ function findLibrary() {
   return candidates.find(validLib) || null;
 }
 
+// remembered in userData, which an update keeps; the bundled config.default.json is replaced by it
+// (published builds carry no path at all)
+const remember = (d) => { if (app.isPackaged && cfg().libraryPath !== d) saveCfg({ libraryPath: d }); };
+
 async function ensureLibrary() {
   let d = findLibrary();
-  if (d) return d;
+  if (d) { remember(d); return d; }
   const r = await dialog.showMessageBox({
     type: "question", title: "Agent System", message: "Не знайдено папку бібліотеки agent-system.",
     detail: "Завантажити її автоматично (потрібен git) чи вказати наявну папку?",
-    buttons: ["Завантажити автоматично", "Вибрати папку…", "Вийти"], defaultId: 0, cancelId: 2,
+    buttons: ["Завантажити автоматично", "Вибрати папку", "Вийти"], defaultId: 0, cancelId: 2,
   });
   if (r.response === 0) {
     const out = spawnSync("git", ["clone", REPO_URL, clonedDir()], { encoding: "utf8", windowsHide: true });
@@ -136,12 +142,14 @@ async function runCheck(manual) {
   }
   const c = res.json; last = c;
   const lines = [];
-  if (c.appUpdate) lines.push(`Вийшла нова версія застосунку: v${c.latestRemote} (у вас v${c.library}).`);
+  if (c.appUpdate) lines.push(`Вийшла нова версія бібліотеки: v${c.latestRemote} (у вас v${c.library}).`);
   if (c.outdated.length) lines.push(`Проєктів до оновлення: ${c.outdated.length} — ${c.outdated.map((p) => p.name).join(", ")}.`);
-  if (c.appShell && newer(c.appShell, app.getVersion())) lines.push(`Є нова збірка застосунку v${c.appShell} (встановлено v${app.getVersion()}) — потрібен новий інсталятор.`);
+  const up = updater.state();
+  if (up.version) lines.push(`Є оновлення застосунку v${up.version} (встановлено v${app.getVersion()}) — «Оновлення застосунку».`);
+  else if (c.appShell && newer(c.appShell, app.getVersion())) lines.push(`У репозиторії новіша версія застосунку v${c.appShell} (встановлено v${app.getVersion()}).`);
   const attention = lines.length > 0;
   setTray(attention ? "attention" : "ok", attention ? lines.join(" ") : `Усе актуально (v${c.library}, проєктів: ${c.total})`);
-  const signature = `app:${c.latestRemote}|${c.outdated.map((p) => `${p.name}@${p.version}`).join(",")}|lib:${c.library}`;
+  const signature = `shell:${up.version || ""}|app:${c.latestRemote}|${c.outdated.map((p) => `${p.name}@${p.version}`).join(",")}|lib:${c.library}`;
   if (attention && (manual || signature !== cfg().signature)) notify("Agent System", lines.join("\n"));
   else if (manual) notify("Agent System", "Усе актуально.");
   saveCfg({ signature, checked: new Date().toISOString() });
@@ -149,7 +157,29 @@ async function runCheck(manual) {
 
 // ---------- tray ----------
 let statusText = "Перевірка…", statusKind = "unknown";
-function setTray(kind, text) { statusKind = kind; statusText = text; if (tray) { tray.setImage(statusIcon(COLORS[kind])); tray.setToolTip(`Agent System — ${text}`.slice(0, 127)); buildMenu(); } }
+function setTray(kind, text) { statusKind = kind; statusText = text; refreshTray(); }
+
+// a found shell update keeps the badge on "attention", whatever the library check says
+function refreshTray() {
+  if (!tray) return;
+  const v = updater.state().version;
+  tray.setImage(statusIcon(COLORS[v ? "attention" : statusKind]));
+  tray.setToolTip(`Agent System — ${v ? `оновлення застосунку v${v}. ` : ""}${statusText}`.slice(0, 127));
+  buildMenu();
+}
+
+function showUpdatePanel() {
+  showWindow();
+  const open = () => win?.webContents.executeJavaScript("window.openAppUpdate && void window.openAppUpdate()").catch(() => {});
+  if (win.webContents.isLoading()) win.webContents.once("did-finish-load", open); else open();
+}
+
+// periodic and manual check: the shell update first, so one notification covers both
+async function checkAll(manual) {
+  const up = await updater.check({ manual });
+  if (manual && up.status === "error") notify("Agent System", `Не вдалось перевірити оновлення застосунку: ${up.error}`);
+  await runCheck(manual);
+}
 
 function buildMenu() {
   const items = [
@@ -158,8 +188,10 @@ function buildMenu() {
     { label: "Відкрити Agent System", click: showWindow },
   ];
   if (last?.appUpdate) items.push({ label: `Оновити бібліотеку до v${last.latestRemote}`, click: selfUpdate });
+  const shellVersion = updater.state().version;
+  if (shellVersion) items.push({ label: `Оновлення застосунку v${shellVersion}`, click: showUpdatePanel });
   items.push(
-    { label: "Перевірити зараз", click: () => runCheck(true) },
+    { label: "Перевірити зараз", click: () => checkAll(true) },
     { type: "separator" },
     { label: "Запускати разом з Windows", type: "checkbox", checked: app.getLoginItemSettings().openAtLogin, enabled: app.isPackaged, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked, args: ["--hidden"] }) },
     { label: "Вийти", click: () => { quitting = true; app.quit(); } },
@@ -182,11 +214,16 @@ app.on("window-all-closed", () => { /* keep living in the tray */ });
 app.whenReady().then(async () => {
   lib = await ensureLibrary();
   if (!lib) return app.quit();
+  updater = createUpdater({
+    autoUpdater: app.isPackaged && !SELFTEST ? require("electron-updater").autoUpdater : null,
+    current: app.getVersion(),
+    onChange: (s, prev) => { if (s.status !== prev) refreshTray(); }, // not on every progress tick
+  });
   const U = await importLib("scripts/ui-server.mjs");
   const port = await freePort();
   let debounce = null;
   const onChange = () => { clearTimeout(debounce); debounce = setTimeout(() => runCheck(false), 1500); };
-  const host = { appVersion: app.getVersion(), packaged: app.isPackaged };
+  const host = { appVersion: app.getVersion(), packaged: app.isPackaged, updater };
   if (app.isPackaged) {
     host.getAutostart = () => app.getLoginItemSettings().openAtLogin;
     host.setAutostart = (on) => { app.setLoginItemSettings({ openAtLogin: on, args: ["--hidden"] }); buildMenu(); };
@@ -208,6 +245,6 @@ app.whenReady().then(async () => {
   buildMenu();
   createWindow();
   if (app.isPackaged && cfg().autostartAsked !== true) { app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] }); saveCfg({ autostartAsked: true }); }
-  setTimeout(() => runCheck(false), 15000);
-  setInterval(() => runCheck(false), CHECK_EVERY_MS);
+  setTimeout(() => checkAll(false), 15000);
+  setInterval(() => checkAll(false), CHECK_EVERY_MS);
 });

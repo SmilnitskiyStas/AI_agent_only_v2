@@ -16,7 +16,8 @@ const CLI = join(ROOT, "scripts", "agent-system.mjs");
 const cli = (args) => new Promise((ok) => execFile(process.execPath, [CLI, ...args], { env: R.childEnv(), windowsHide: true, timeout: 120000 }, (err, stdout, stderr) => ok({ code: err ? (err.code ?? 1) : 0, out: String(stdout || ""), err: String(stderr || "") })));
 
 // onChange (optional): called after any POST action finished, so a host (the Electron tray) can refresh its status.
-// host (optional): { appVersion, packaged, getAutostart(), setAutostart(on) } supplied by the Electron shell.
+// host (optional): { appVersion, packaged, getAutostart(), setAutostart(on), updater: { state(), check(), download(), install() } }
+// supplied by the Electron shell.
 export function startUi({ port = 4777, open = true, onChange = null, host = {} } = {}) {
   const settingsView = () => {
     const lib = libraryInfo();
@@ -27,6 +28,8 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
       plugins: R.pluginsInfo(),
     };
   };
+  // no host.updater: development run, browser, or a shell older than 1.3.0
+  const updateState = () => (host.updater ? host.updater.state() : { status: "unavailable", current: host.appVersion || null });
   const token = randomBytes(16).toString("hex");
   const hostOk = (h) => new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(h || "");
   const send = (res, code, body, type = "application/json; charset=utf-8") => {
@@ -50,7 +53,8 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
     if (!url.pathname.startsWith("/api/") || req.headers["x-token"] !== token) return send(res, 403, { error: "forbidden" });
     try {
       const b = req.method === "POST" ? await readBody(req) : {};
-      if (req.method === "POST" && onChange) res.on("finish", () => { try { onChange(); } catch { /* host callback must never break the API */ } });
+      // the shell updater reports its own changes to the tray
+      if (req.method === "POST" && onChange && !url.pathname.startsWith("/api/app-update/")) res.on("finish", () => { try { onChange(); } catch { /* host callback must never break the API */ } });
       if (req.method === "GET" && url.pathname.startsWith("/api/jobs/")) {
         const job = R.getJob(decodeURIComponent(url.pathname.slice("/api/jobs/".length)));
         return job ? send(res, 200, job) : send(res, 404, { error: "unknown job" });
@@ -86,6 +90,14 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
           const need = kind === "upgrade" ? (Array.isArray(params.paths) ? params.paths : [null]) : kind === "protocol" || kind === "commit" || kind === "roles" ? [params.path] : [];
           if (reg && (!need.length || !need.every((p) => typeof p === "string" && p && known(p)))) return send(res, 400, { error: "paths must be registered projects" });
           try { return send(res, 200, { jobId: R.startJob(kind, params, { onDone: onChange }) }); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
+        }
+        case "GET /api/app-update": return send(res, 200, updateState());
+        case "POST /api/app-update/check": return send(res, 200, host.updater ? await host.updater.check({ manual: true }) : updateState());
+        case "POST /api/app-update/download": return send(res, 200, host.updater ? await host.updater.download() : updateState());
+        case "POST /api/app-update/install": {
+          // restarting in the middle of copying files would leave a project half-updated
+          if (R.hasRunningJob()) return send(res, 409, { error: "Дочекайтеся завершення поточної дії з проєктами." });
+          return send(res, 200, host.updater ? await host.updater.install() : updateState());
         }
         case "GET /api/settings": return send(res, 200, settingsView());
         case "POST /api/settings": {

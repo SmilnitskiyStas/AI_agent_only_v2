@@ -1,7 +1,7 @@
 {
   "name": "agent-system-manager",
   "productName": "Agent System",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Desktop manager for the agent-system orchestrator: projects, versions, updates, tray notifications",
   "main": "main.js",
   "private": true,
@@ -10,15 +10,23 @@
     "start": "electron .",
     "selftest": "electron . --selftest",
     "icon": "node build/make-icon.mjs",
-    "dist": "node prebuild.js && electron-builder --win nsis --publish never"
+    "dist": "node prebuild.js && electron-builder --win nsis --publish never",
+    "dist:local": "node prebuild.js --local && electron-builder --win nsis --publish never"
   },
   "build": {
     "appId": "com.agentsystem.manager",
     "productName": "Agent System",
     "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "config.default.json", "build/icon.png", "package.json"],
+    "files": ["main.js", "updater.js", "config.default.json", "build/icon.png", "package.json"],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/SmilnitskiyStas/AI_agent_only_v2/releases/latest/download"
+      }
+    ],
     "win": { "target": "nsis", "icon": "build/icon.png" },
     "nsis": {
+      "artifactName": "Agent-System-Setup-${version}.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
@@ -30,5 +38,8 @@
   "devDependencies": {
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
