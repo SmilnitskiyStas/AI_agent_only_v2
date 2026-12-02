@@ -16,8 +16,8 @@ Codex CLI (і в майбутніх runtime) без переписування �
 ## Структура
 
 ```
-agents/            SOURCE OF TRUTH — 31 роль (control/ engineering/ product/ media/ documentation/)
-skills/            SOURCE — 90 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
+agents/            SOURCE OF TRUTH — 32 ролі (control/ engineering/ product/ media/ documentation/)
+skills/            SOURCE — 91 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
 workflow/          vendor-neutral правила: model routing, task lifecycle, DAG, context,
                    handoff, artifacts, interaction gate, review, escalation, human gates
 schemas/           JSON Schema для agent / task / handoff / artifact / context-package / review / hook
@@ -261,7 +261,7 @@ GitHub-репозиторій (Environment → Repositories) і відкрийт
 
 ## Ролі (склад агентів за професією)
 
-Замість профілю можна обрати ролі зі `roles/roles.yaml`: `developer`, `mobile`, `designer`, `marketer`, `seo`, `media`. Проєкт завжди
+Замість профілю можна обрати ролі зі `roles/roles.yaml`: `developer`, `mobile`, `designer`, `marketer`, `seo`, `media`, `vast`. Проєкт завжди
 отримує базових агентів (task-intake, project-manager, review-orchestrator тощо) плюс агентів обраних ролей.
 
 ```
@@ -327,6 +327,32 @@ node scripts/new-project.mjs <dir> --roles marketer,seo
 | Codex-моделі змінилися | оновити `adapters/codex/model-map.yaml`; `notice.model_migrations` в `~/.codex/config.toml` |
 
 ---
+
+## Vast.ai: оренда GPU
+
+Для генерації зображень на орендованій GPU. Оплата погодинна, тому правила жорсткі.
+
+**Налаштування (один раз)**
+
+1. Застосунок → «Vast.ai (GPU)» → «Встановити» (`vastai` фіксованої версії через pip; потрібен Python 3).
+2. Створіть API-ключ у консолі Vast.ai і виконайте у своєму терміналі `vastai set api-key <ключ>`. Застосунок ключ не читає;
+   не вставляйте його в чат чи файли проєкту. Для доступу до інстансу додайте в консолі свій SSH-ключ.
+3. Задайте ліміти: максимальна ціна за годину (без неї пошук і запуск вимкнені), час самовидалення, мінімум відеопам'яті.
+4. Підключіть проєкт: «Дії» → «Ролі» → «Vast.ai (GPU)» (агент `gpu-operator`, skill `run-vast-gpu`).
+
+**Робота:** агент готує пачку, шукає пропозицію та створює запит → ви натискаєте «Запустити» → агент виконує, скачує
+результати й знищує інстанс.
+
+**Захист від витрат**
+
+- Агентська команда (`scripts/vast.mjs`) не вміє запускати інстанси. Це правило інструкцій, а не ізоляція: програма з доступом
+  до вашого термінала технічно може викликати `vastai` напряму, тому дозволяйте такі команди агентам лише свідомо.
+- Не більше одного «нашого» інстансу; ліміт ціни перевіряється під час запиту й запуску.
+- Кожен інстанс отримує скрипт самовидалення з абсолютним терміном (ключ `CONTAINER_API_KEY` діє лише на нього).
+  Образу потрібні `bash` і `pip` або вже встановлений `vastai`. Дані після терміну втрачаються.
+- Поки застосунок відкритий, він щохвилини знищує прострочені та зупинені інстанси, які створив сам. Чужі не чіпає.
+- **Ще не перевірено платним запуском.** Під час першого тримайте відкритою консоль Vast.ai і перевірте
+  `/var/log/agsys-selfdestruct.log` та що інстанс справді зник.
 
 ## Тести routing
 

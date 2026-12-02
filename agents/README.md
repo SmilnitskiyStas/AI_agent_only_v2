@@ -13,7 +13,7 @@ Never edit the generated files.
 | Category | Roles |
 |---|---|
 | `control/` | task-intake, requirements-analyst, project-researcher, context-manager, project-architect, project-manager, review-orchestrator, integration-steward |
-| `engineering/` | frontend-developer, backend-developer, fullstack-developer, database-engineer, mobile-developer, devops-engineer, qa-engineer, security-reviewer |
+| `engineering/` | frontend-developer, backend-developer, fullstack-developer, database-engineer, mobile-developer, devops-engineer, qa-engineer, security-reviewer, gpu-operator |
 | `product/` | product-designer, ui-ux-designer, accessibility-specialist, seo-specialist, cro-specialist, copywriter |
 | `media/` | youtube-analyst, video-scriptwriter, storyboard-artist, voice-director, video-editor, youtube-packager, photo-art-director, media-prompt-engineer |
 | `documentation/` | documentation-writer |

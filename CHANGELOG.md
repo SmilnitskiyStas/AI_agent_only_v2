@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Vast.ai (оренда GPU): панель «Vast.ai (GPU)» у застосунку (встановлення `vastai`, ліміти, запити на запуск, інстанси, знищення), роль `vast` з агентом `gpu-operator` і skill `run-vast-gpu`, CLI `scripts/vast.mjs`. Платний інстанс запускає лише користувач кнопкою; кожен інстанс має самовидалення за таймером, плюс сторож, поки застосунок відкритий. Ще не перевірено платним запуском.
+
 ## 2.14.1
 
 - Fix: skill `produce-video` встановлюється в проєкти з ролями чи профілем, де є `video-scriptwriter` (раніше жоден агент на нього не посилався, і фільтр skills його відсіював).

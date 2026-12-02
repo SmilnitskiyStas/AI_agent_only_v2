@@ -15,7 +15,7 @@ const agentsIn = (proj, runtime) => readdirSync(join(proj, runtime, "agents")).m
 test("loadRoles / resolveRoles: base + chosen, sorted, unique; unknown role errors", () => {
   const d = loadRoles();
   assert.equal(d.base.length, 7);
-  assert.deepEqual(d.roles.map((r) => r.id), ["developer", "mobile", "designer", "marketer", "seo", "media"]);
+  assert.deepEqual(d.roles.map((r) => r.id), ["developer", "mobile", "designer", "marketer", "seo", "media", "vast"]);
   assert.deepEqual(resolveRoles([]), [...d.base].sort());
   const r = resolveRoles(["marketer", "seo"]);
   assert.deepEqual(r, [...new Set([...d.base, "copywriter", "cro-specialist", "seo-specialist"])].sort());

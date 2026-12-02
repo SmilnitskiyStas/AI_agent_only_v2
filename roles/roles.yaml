@@ -65,6 +65,11 @@ roles:
       - photo-art-director
       - media-prompt-engineer
       - copywriter
+  vast:
+    title: "Vast.ai (GPU)"
+    description: "Оренда GPU на Vast.ai для генерації зображень: запит на запуск, контроль витрат і знищення інстансів."
+    agents:
+      - gpu-operator
 
 presets:
   developer:

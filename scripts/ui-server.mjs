@@ -8,6 +8,7 @@ import { spawn, execFile } from "node:child_process";
 import { ROOT } from "./lib/core.mjs";
 import * as R from "./lib/registry.mjs";
 import * as C from "./lib/custom.mjs";
+import * as V from "./lib/vast.mjs";
 import { libraryInfo, compareSemver } from "./lib/version.mjs";
 
 const PAGE = join(ROOT, "ui", "index.html");
@@ -43,6 +44,17 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
   });
   const known = (p) => R.loadRegistry().projects.some((x) => resolve(x.path).toLowerCase() === resolve(p).toLowerCase());
 
+  // Vast.ai: errors here are expected user-facing messages (limits, price, no key)
+  const vastRoutes = {
+    "GET /api/vast": () => V.status(),
+    "POST /api/vast/settings": (b) => V.saveSettings(b),
+    "POST /api/vast/install": () => V.installCli(),
+    "POST /api/vast/approve": (b) => V.approveRequest(b.id),
+    "POST /api/vast/reject": (b) => V.rejectRequest(b.id),
+    "POST /api/vast/destroy": (b) => V.destroyInstance(b.id),
+    "POST /api/vast/destroy-all": () => V.destroyAll(),
+  };
+
   const server = createServer(async (req, res) => {
     if (!hostOk(req.headers.host)) return send(res, 403, { error: "bad host" });
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
@@ -62,6 +74,10 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
       if (req.method === "GET" && url.pathname.startsWith("/api/custom-agents/")) {
         const agent = C.getCustom(decodeURIComponent(url.pathname.slice("/api/custom-agents/".length)));
         return agent ? send(res, 200, agent) : send(res, 404, { error: "unknown custom agent" });
+      }
+      const vastRoute = vastRoutes[`${req.method} ${url.pathname}`];
+      if (vastRoute) {
+        try { return send(res, 200, await vastRoute(b)); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
       }
       switch (`${req.method} ${url.pathname}`) {
         case "GET /api/custom-agents": return send(res, 200, { agents: C.listCustom() });
@@ -115,6 +131,10 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
   return new Promise((ok, fail) => {
     server.on("error", fail);
     server.listen(port, "127.0.0.1", () => {
+      // watchdog while the app runs; the instance also destroys itself, so a closed app is not the only guard
+      const watch = setInterval(() => { if (V.hasLiveRequests()) V.sweep().catch(() => { /* next tick retries */ }); }, 60000);
+      watch.unref();
+      server.on("close", () => clearInterval(watch));
       const link = `http://127.0.0.1:${port}/?t=${token}`;
       console.log(`agent-system UI: ${link}\n(Ctrl+C щоб зупинити)`);
       if (open) {
