@@ -90,6 +90,9 @@ function statusIcon(color) {
 const COLORS = { ok: [34, 197, 94], attention: [245, 158, 11], unknown: [154, 160, 166] };
 
 // ---------- window ----------
+// installed shell vs the shell version in the library checkout (app/package.json)
+const newer = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+
 function showWindow() {
   if (!win) createWindow();
   if (win.isMinimized()) win.restore();
@@ -135,6 +138,7 @@ async function runCheck(manual) {
   const lines = [];
   if (c.appUpdate) lines.push(`Вийшла нова версія застосунку: v${c.latestRemote} (у вас v${c.library}).`);
   if (c.outdated.length) lines.push(`Проєктів до оновлення: ${c.outdated.length} — ${c.outdated.map((p) => p.name).join(", ")}.`);
+  if (c.appShell && newer(c.appShell, app.getVersion())) lines.push(`Є нова збірка застосунку v${c.appShell} (встановлено v${app.getVersion()}) — потрібен новий інсталятор.`);
   const attention = lines.length > 0;
   setTray(attention ? "attention" : "ok", attention ? lines.join(" ") : `Усе актуально (v${c.library}, проєктів: ${c.total})`);
   const signature = `app:${c.latestRemote}|${c.outdated.map((p) => `${p.name}@${p.version}`).join(",")}|lib:${c.library}`;

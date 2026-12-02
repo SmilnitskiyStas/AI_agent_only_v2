@@ -256,6 +256,11 @@ export function newProject(dir, { name, profile = "full", summary } = {}) {
 }
 
 // What the tray app / UI banner needs: outdated projects and whether a newer library release exists.
+// Version of the desktop shell as built from this checkout (app/package.json) — the installed one may be older.
+export function appShellVersion() {
+  try { return JSON.parse(readFileSync(join(ROOT, "app", "package.json"), "utf8")).version || null; } catch { return null; }
+}
+
 export function check({ remote = true } = {}) {
   const lib = libraryInfo().version;
   const latestRemote = remote ? latestRemoteVersion() : null;
@@ -264,6 +269,7 @@ export function check({ remote = true } = {}) {
     library: lib,
     latestRemote,
     appUpdate: !!latestRemote && compareSemver(latestRemote, lib) > 0,
+    appShell: appShellVersion(),
     total: projects.length,
     outdated: projects.filter((p) => p.status === "outdated").map((p) => ({ name: p.name, path: p.path, version: p.version })),
   };

@@ -1,7 +1,7 @@
 {
   "name": "agent-system-manager",
   "productName": "Agent System",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Desktop manager for the agent-system orchestrator: projects, versions, updates, tray notifications",
   "main": "main.js",
   "private": true,

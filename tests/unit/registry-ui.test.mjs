@@ -208,7 +208,7 @@ test("ui server: GET/POST /api/settings with and without a host", async () => {
     };
     let r = await call(a, "GET");
     assert.deepEqual(r.j.settings, { autoCommit: "manual" });
-    assert.deepEqual(r.j.app, { version: "9.9.9", packaged: true, autostart: false });
+    assert.deepEqual({ version: r.j.app.version, packaged: r.j.app.packaged, autostart: r.j.app.autostart }, { version: "9.9.9", packaged: true, autostart: false });
     assert.equal(r.j.library.version, version);
     assert.ok(Array.isArray(r.j.plugins.claude.plugins) && r.j.plugins.orchestrator.buildScript);
     r = await call(a, "POST", { autoCommit: "auto", autostart: true });
@@ -222,7 +222,7 @@ test("ui server: GET/POST /api/settings with and without a host", async () => {
     await new Promise((x) => setTimeout(x, 200));
     assert.ok(changes >= 1, "POST calls onChange");
     r = await call(b, "GET");
-    assert.deepEqual(r.j.app, { version: null, packaged: false, autostart: null });
+    assert.deepEqual({ version: r.j.app.version, packaged: r.j.app.packaged, autostart: r.j.app.autostart }, { version: null, packaged: false, autostart: null });
     r = await call(b, "POST", { autostart: true });
     assert.equal(r.j.ok, true, "no host.setAutostart is ignored");
   } finally {
@@ -262,4 +262,25 @@ test("upgrade auto-commits only generated files when autoCommit is auto, never w
   assert.ok(!t.git("show", "--name-only", "--format=", "HEAD").stdout.includes("my-work.txt"));
   rmSync(home, { recursive: true, force: true });
   rmSync(base, { recursive: true, force: true });
+});
+
+test("settings reports the shell version in the checkout and whether the installed shell is older", async () => {
+  const home = mkdtempSync(join(tmpdir(), "ui-home3-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const { startUi } = await import("../../scripts/ui-server.mjs");
+  const shell = JSON.parse(readFileSync(join(ROOT, "app/package.json"), "utf8")).version;
+  const ask = async (appVersion) => {
+    const port = 4990 + Math.floor(Math.random() * 9);
+    const { server, link } = await startUi({ port, open: false, host: { appVersion, packaged: true } });
+    try {
+      const token = new URL(link).searchParams.get("t");
+      return (await (await fetch(`http://127.0.0.1:${port}/api/settings`, { headers: { "x-token": token } })).json()).app;
+    } finally { server.close(); }
+  };
+  const old = await ask("0.0.1");
+  assert.equal(old.latest, shell);
+  assert.equal(old.outdated, true);
+  assert.equal((await ask(shell)).outdated, false);
+  assert.equal((await ask(undefined)).outdated, false, "browser mode: nothing installed to compare");
+  rmSync(home, { recursive: true, force: true });
 });

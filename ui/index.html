@@ -215,7 +215,7 @@ function renderSettings() {
     opt("radio", "stCm", "autoCommit", ac === "manual", "Вручну", "Після оновлення файли оркестратора лишаються незакомічені; біля проєкту є кнопка «закомітити оновлення».", () => saveSetting({ autoCommit: "manual" })),
     opt("radio", "stCa", "autoCommit", ac === "auto", "Автоматично", "Після успішного оновлення проєкту комітяться лише згенеровані файли оркестратора, локально, без публікації; ваші файли не чіпаються.", () => saveSetting({ autoCommit: "auto" })));
   const L = d.library;
-  card("Версії", tbl([], [["Застосунок", d.app.version || "— (запущено в браузері)"],
+  card("Версії", tbl([], [["Застосунок", el("span", {}, d.app.version || "— (запущено в браузері)", d.app.outdated ? el("div", { className: "mut", style: "color:var(--warn)" }, `⚠ Є нова збірка застосунку v${d.app.latest} — потрібен новий інсталятор (скажіть Claude зібрати)`) : (d.app.latest ? el("div", { className: "mut" }, `остання збірка в репозиторії: v${d.app.latest}`) : ""))],
     ["Бібліотека", el("span", {}, `v${L.version}${L.commit ? " @ " + L.commit.slice(0, 7) : ""}`, el("div", { className: "mut" }, L.root))]]));
   const c = d.plugins.claude, o = d.plugins.orchestrator;
   const en = (v) => v === true ? ["current", "увімкнено"] : v === false ? ["outdated", "вимкнено"] : ["", "невідомо"];

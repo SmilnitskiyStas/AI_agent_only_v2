@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { spawn, execFile } from "node:child_process";
 import { ROOT } from "./lib/core.mjs";
 import * as R from "./lib/registry.mjs";
-import { libraryInfo } from "./lib/version.mjs";
+import { libraryInfo, compareSemver } from "./lib/version.mjs";
 
 const PAGE = join(ROOT, "ui", "index.html");
 const CLI = join(ROOT, "scripts", "agent-system.mjs");
@@ -21,7 +21,7 @@ export function startUi({ port = 4777, open = true, onChange = null, host = {} }
     const lib = libraryInfo();
     return {
       settings: R.loadSettings(),
-      app: { version: host.appVersion || null, packaged: !!host.packaged, autostart: host.getAutostart ? !!host.getAutostart() : null },
+      app: { version: host.appVersion || null, latest: R.appShellVersion(), outdated: !!host.appVersion && !!R.appShellVersion() && compareSemver(R.appShellVersion(), host.appVersion) > 0, packaged: !!host.packaged, autostart: host.getAutostart ? !!host.getAutostart() : null },
       library: { version: lib.version, commit: lib.commit, root: ROOT },
       plugins: R.pluginsInfo(),
     };
