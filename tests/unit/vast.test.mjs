@@ -17,13 +17,14 @@ const a = process.argv.slice(2);
 s.calls.push(a);
 const save = () => writeFileSync(f, JSON.stringify(s));
 const out = (v) => { save(); console.log(JSON.stringify(v)); };
-if (a[0] === "search") out(s.offers);
+if (a[0] === "search") { if (s.flaky > 0) { s.flaky--; out([]); } else out(s.offers); }
 else if (a[0] === "show") out(s.instances);
 else if (a[0] === "create") {
   const label = a[a.indexOf("--label") + 1];
   s.instances.push({ id: 900, label, actual_status: "running", gpu_name: "RTX 3060", dph_total: 0.1 });
   if (s.brokenCreate) { save(); console.log("boom"); } else out({ success: true, new_contract: 900 });
-} else if (a[0] === "ssh-url") { save(); console.log("ssh://root@ssh1.example.test:2222"); }
+} else if (a[0] === "logs") { save(); console.log("boot failed, key 0123456789abcdef0123456789abcdef"); }
+else if (a[0] === "ssh-url") { save(); console.log("ssh://root@ssh1.example.test:2222"); }
 else if (a[0] === "destroy") { s.instances = s.instances.filter((i) => i.id !== Number(a[2])); out({ success: true }); }
 else { save(); console.log("1.12.0"); }
 `);
@@ -109,6 +110,16 @@ test("a new offer id on the same machine is followed; another machine is not", a
   assert.equal(created()[0][2], "6");
 });
 
+test("an offer missing from one search answer is looked for again", async () => {
+  reset({ flaky: 2 });
+  const r = await request();
+  reset({ flaky: 3 });
+  await V.approveRequest(r.id);
+  assert.equal(created().length, 1);
+  reset({ flaky: 99 });
+  await assert.rejects(request(), /недоступна/);
+});
+
 test("an unreadable create answer is reconciled by label, not lost", async () => {
   reset({ brokenCreate: true });
   const done = await V.approveRequest((await request()).id);
@@ -124,8 +135,10 @@ test("only our instances are destroyed; the sweep takes expired and stopped ones
     { id: 4, label: `agsys-${future}-cc`, actual_status: "exited" },
   ] });
   await assert.rejects(V.destroyInstance(1), /не наша система/);
-  assert.deepEqual(await V.sweep(), { destroyed: [2, 4], failed: [] });
+  assert.deepEqual(await V.sweep(), { destroyed: [2], failed: [] }); // 4 has only just gone down
+  assert.deepEqual((await V.sweep(Math.floor(Date.now() / 1000) + 200)).destroyed, [4]);
   assert.deepEqual(read().instances.map((i) => i.id), [1, 3]);
+  assert.equal(readFileSync(join(tmp, "home", "vast", "logs", "4.log"), "utf8").trim(), "boot failed, key ***");
   assert.deepEqual((await V.destroyAll()).destroyed, [3]);
   assert.deepEqual(read().instances.map((i) => i.id), [1]);
 });

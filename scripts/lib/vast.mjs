@@ -105,6 +105,15 @@ export async function searchOffers({ disk = 20 } = {}) {
   return (Array.isArray(list) ? list : []).filter((o) => o.dph_total <= s.maxPricePerHour && (!s.rtxOnly || /RTX/i.test(o.gpu_name))).map(offerView);
 }
 
+// The search answers differ from call to call: an offer that is free can be missing from one of them.
+async function findOffer(disk, pick, attempts = 5) {
+  for (let i = 0; i < attempts; i++) {
+    const found = pick(await searchOffers({ disk }));
+    if (found) return found;
+  }
+  return null;
+}
+
 export async function listInstances() {
   const r = await vastJson(["show", "instances"]);
   const list = Array.isArray(r) ? r : r.instances;
@@ -155,7 +164,7 @@ export async function createRequest({ offer, image = DEFAULT_IMAGE, disk = 20, r
   if (!Number.isInteger(offerId) || offerId <= 0) throw new Error("offer: числовий id з команди offers");
   if (!/^[a-z0-9][a-z0-9._/:@-]{0,200}$/i.test(String(image || ""))) throw new Error("image: назва Docker-образу, наприклад owner/name:tag");
   if (!Number.isInteger(diskGb) || diskGb < 5 || diskGb > 500) throw new Error("disk: від 5 до 500 ГБ");
-  const found = (await searchOffers({ disk: diskGb })).find((o) => o.id === offerId);
+  const found = await findOffer(diskGb, (list) => list.find((o) => o.id === offerId));
   if (!found) throw new Error("Пропозиція недоступна або дорожча за ваш ліміт. Виконайте offers ще раз.");
   const { maxMinutes } = loadSettings();
   return saveRequest({
@@ -179,9 +188,8 @@ export async function approveRequest(id) {
     const s = priceLimit();
     if ((await listInstances()).some((i) => i.ours)) throw new Error("Уже є наш інстанс. Спершу знищіть його.");
     // ids of one machine's offers change between searches: same machine and GPU is the same offer
-    const offers = await searchOffers({ disk: req.disk });
-    const offer = offers.find((o) => o.id === req.offer.id) ||
-      offers.find((o) => req.offer.machineId != null && o.machineId === req.offer.machineId && o.gpu === req.offer.gpu);
+    const offer = await findOffer(req.disk, (offers) => offers.find((o) => o.id === req.offer.id) ||
+      offers.find((o) => req.offer.machineId != null && o.machineId === req.offer.machineId && o.gpu === req.offer.gpu));
     if (!offer) throw new Error("Пропозиція вже недоступна або подорожчала");
     // the user approved a price: a later rise needs a new request
     if (offer.pricePerHour > req.offer.pricePerHour * 1.01) throw new Error("Ціна зросла після запиту. Створіть новий запит.");
@@ -211,10 +219,20 @@ export async function approveRequest(id) {
 
 // --- destroy ---
 
+// Logs die with the instance: keep a copy so a failed start can be explained afterwards. Best effort.
+async function saveLogs(id) {
+  try {
+    const text = await vast(["logs", String(id), "--tail", "300"]);
+    mkdirSync(join(dir(), "logs"), { recursive: true });
+    writeFileSync(join(dir(), "logs", `${id}.log`), text.replace(/[A-Fa-f0-9]{32,}/g, "***"));
+  } catch { /* a dead container may have none */ }
+}
+
 export async function destroyInstance(id) {
   const target = (await listInstances()).find((i) => i.id === Number(id));
   if (!target) return { ok: true, gone: true };
   if (!target.ours) throw new Error("Цей інстанс створила не наша система — керуйте ним у консолі Vast.ai");
+  await saveLogs(target.id);
   await vast(["destroy", "instance", String(target.id), "-y", "--raw"]);
   if ((await listInstances()).some((i) => i.id === target.id)) throw new Error(`Інстанс ${target.id} ще в списку. Перевірте консоль Vast.ai.`);
   for (const r of listRequests()) if (r.label === target.label) saveRequest({ ...r, status: "destroyed" });
@@ -230,8 +248,16 @@ async function destroyWhere(match) {
 }
 
 export const destroyAll = () => destroyWhere(() => true);
-// Watchdog: past the deadline, or stopped (the disk of a stopped instance is still billed).
-export const sweep = () => destroyWhere((i) => i.deadline <= now() || i.status === "exited" || i.status === "stopped");
+// Watchdog: past the deadline, or stopped for a while (the disk of a stopped instance is still billed).
+// A starting machine can report "exited" for a moment, so that alone is given some minutes.
+const DOWN_GRACE = 180;
+const downSince = new Map();
+export const sweep = (at = now()) => destroyWhere((i) => {
+  if (i.deadline <= at) return true;
+  if (i.status !== "exited" && i.status !== "stopped") return downSince.delete(i.id) && false;
+  if (!downSince.has(i.id)) downSince.set(i.id, at);
+  return at - downSince.get(i.id) >= DOWN_GRACE;
+});
 // Anything for the watchdog to look after? Avoids network calls when nothing was ever launched.
 export const hasLiveRequests = () => listRequests().some((r) => ["launching", "launched", "failed"].includes(r.status) && r.deadline > now() - 24 * 3600);
 

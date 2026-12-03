@@ -8,6 +8,11 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Fix: Vast.ai — пошук пропозицій нестабільний, тому запит і запуск тепер повторюють його до 5 разів (раніше вільна пропозиція могла вважатися недоступною).
+- Fix: Vast.ai — перед знищенням інстансу зберігається його лог (`~/.agent-system/vast/logs/`); інстанс у стані `exited`/`stopped` сторож знищує не миттєво, а через 3 хвилини.
+
 ## 2.15.0
 
 - Vast.ai (оренда GPU): панель «Vast.ai (GPU)» у застосунку (встановлення `vastai`, ліміти, запити на запуск, інстанси, знищення), роль `vast` з агентом `gpu-operator` і skill `run-vast-gpu`, CLI `scripts/vast.mjs`. Платний інстанс запускає лише користувач кнопкою; кожен інстанс має самовидалення за таймером, плюс сторож, поки застосунок відкритий. Рендер Blender 5.3 (Cycles і EEVEE, порціями з `--resume`) однією командою `vast.mjs render` і фільтр «Лише карти RTX». Ще не перевірено платним запуском.
