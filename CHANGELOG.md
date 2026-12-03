@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.16.2
 
 - Fix: «Закомітити оновлення» тепер комітить і згенеровані Codex-скіли та хуки (`.agents/skills/`, `.codex/hooks/`, `hooks.available.json`). Власні файли в цих папках і `.codex/hooks.json` не чіпаються.
 - Fix: підменю «Проєкти» відкривається праворуч від бічного меню й не накриває його кнопки.
