@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.16.1
 
 - Fix: «Коміт» після оновлення проєкту більше не падає з «no changes added to commit», коли файли відрізняються лише переносами рядків (CRLF/LF).
 
