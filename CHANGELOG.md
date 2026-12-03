@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.16.0
 
 - Модулі програми: `modules/<назва>/` з `module.yaml`, маршрутами, панеллю та інструкцією; Vast.ai перенесено в `modules/vast/` без зміни поведінки (команда `scripts/vast.mjs` лишилася).
 - Документація: README скорочено, розділи перенесено в `docs/` (ARCHITECTURE, APP; інструкція Vast.ai — `modules/vast/README.md`), додано правила нових можливостей (`docs/RULES.md`); технічну специфікацію та аудит міграції перенесено в `docs/history/`.
