@@ -8,6 +8,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { ROOT, loadAgents } from "./core.mjs";
 import { vendorInto } from "./vendor.mjs";
+import { planUninstall, publicPlan, applyEdits, applyRemovals } from "./uninstall.mjs";
 import { loadRoles, resolveRoles, projectRoles } from "./roles.mjs";
 import { homeDir, homeSet, catalogRoles } from "./custom.mjs";
 import { libraryInfo, compareSemver, latestRemoteVersion, REPO_URL } from "./version.mjs";
@@ -51,6 +52,9 @@ export function forget(path) {
 }
 
 export const hasInstall = (p) => existsSync(join(p, ".agent-system", ".vendor.json"));
+
+// Dry run of uninstalling the orchestrator: reads only.
+export const uninstallPlan = (path) => publicPlan(planUninstall(path));
 
 // Find installed projects under `dir` (depth-limited; skips dependency/build folders).
 export function scan(dir, depth = 3) {
@@ -456,6 +460,7 @@ const COMMIT_STEP = "Автокоміт згенерованих файлів";
 const NEW_LABELS = ["Створення папки та git init", "Встановлення файлів оркестратора", GEN, "Перевірка конфігурації", "Перший коміт"];
 const PROTOCOL_LABELS = ["Додавання маркерів у CLAUDE.md / AGENTS.md", GEN, "Увімкнення хука session-context"];
 const ROLES_LABELS = [VENDOR_LABELS[0], "Оновлення копії бібліотеки в проєкті", "Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"];
+const UNINSTALL_LABELS = ["Перевірка проєкту та незакомічених змін", "Прибирання записів оркестратора з налаштувань і CLAUDE.md / AGENTS.md", "Видалення файлів оркестратора", "Прибирання проєкту зі списку"];
 const COMMIT_LABELS =["Коміт згенерованих файлів оркестратора"];
 
 function touch(job) {
@@ -711,9 +716,36 @@ async function commitFlow(job, p) {
   else st(job, 0, "error", lastLine(res.log.join("\n")) || "commit failed");
 }
 
+// Remove the orchestrator from a project and forget it. The plan is rebuilt here; nothing is committed.
+async function uninstallFlow(job, p, allowDirty) {
+  const log = [];
+  const emit = (m) => { log.push(m); job.log.push(m); };
+  const fail = (i, reason) => { st(job, i, "error", reason); skip(job, i + 1, 3); emit(reason); job.results.push({ ok: false, path: p, log }); };
+  st(job, 0, "running");
+  let plan;
+  try { plan = planUninstall(p); } catch (e) { return fail(0, String(e.message || e)); }
+  if (plan.dirty.length && !allowDirty) return fail(0, `Є незакомічені зміни в згенерованих файлах (${plan.dirty.length}): ${plan.dirty.slice(0, 5).join(", ")}. Закомітьте або відкотіть їх, чи позначте «Видалити попри незакомічені зміни».`);
+  st(job, 0, "done");
+  st(job, 1, "running");
+  const editErrors = applyEdits(plan);
+  for (const e of plan.edit) emit(`Змінено ${e.file}: ${e.what.join(", ")}`);
+  if (editErrors.length) return fail(1, `Не вдалося змінити: ${editErrors.join("; ")}`);
+  st(job, 1, "done", `${plan.edit.length} файлів`);
+  st(job, 2, "running");
+  const errors = applyRemovals(plan);
+  if (errors.length) return fail(2, `Не вдалося видалити: ${errors.join("; ")}`);
+  st(job, 2, "done", `${plan.remove.length} файлів`);
+  emit(`Видалено файлів: ${plan.remove.length}. Нічого не закомічено.`);
+  if (plan.keep.length) emit(`Залишено:\n${plan.keep.map((k) => `  ${k.file} — ${k.why}`).join("\n")}`);
+  st(job, 3, "running");
+  forget(p);
+  st(job, 3, "done");
+  job.results.push({ ok: true, path: p, log });
+}
+
 const isStr = (v) => typeof v === "string" && v.trim() !== "";
 
-// kind: upgrade {paths, force?} | install {path, profile?, roles?} | new {dir, name?, profile?, roles?, summary?} | roles {path, roles} | protocol {path} | commit {path}
+// kind: uninstall {path, allowDirty?} | upgrade {paths, force?} | install {path, profile?, roles?} | new {dir, name?, profile?, roles?, summary?} | roles {path, roles} | protocol {path} | commit {path}
 // Throws on invalid input. onDone (optional) runs once when the job has finished.
 export function startJob(kind, params = {}, { onDone } = {}) {
   const proj = (p) => basename(norm(p));
@@ -750,6 +782,11 @@ export function startJob(kind, params = {}, { onDone } = {}) {
     const p = norm(params.path);
     defs = (kind === "protocol" ? PROTOCOL_LABELS : COMMIT_LABELS).map((label) => ({ project: proj(p), label }));
     run = (job) => (kind === "protocol" ? protocolFlow(job, p) : commitFlow(job, p));
+  } else if (kind === "uninstall") {
+    if (!isStr(params.path)) throw new Error("path is required");
+    const p = norm(params.path);
+    defs = UNINSTALL_LABELS.map((label) => ({ project: proj(p), label }));
+    run = (job) => uninstallFlow(job, p, params.allowDirty === true);
   } else throw new Error(`unknown job kind "${kind}"`);
 
   const job = {

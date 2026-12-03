@@ -85,6 +85,10 @@ export async function startUi({ port = 4777, open = true, onChange = null, host 
         case "POST /api/scan": return send(res, 200, { found: R.scan(b.dir, 3).map((p) => ({ path: p, registered: known(p) })) });
         case "POST /api/register": return send(res, 200, { added: (b.paths || []).filter((p) => R.hasInstall(p)).map((p) => (R.register(p), p)) });
         case "POST /api/forget": return send(res, 200, { ok: R.forget(b.path) });
+        case "POST /api/uninstall-plan": {
+          if (typeof b.path !== "string" || !known(b.path)) return send(res, 400, { error: "paths must be registered projects" });
+          try { return send(res, 200, R.uninstallPlan(b.path)); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
+        }
         case "GET /api/roles": return send(res, 200, R.rolesCatalog());
         case "POST /api/install": return send(res, 200, R.install(b.path, { profile: b.profile, roles: b.roles }));
         case "POST /api/new": return send(res, 200, R.newProject(b.dir, b));
@@ -93,8 +97,8 @@ export async function startUi({ port = 4777, open = true, onChange = null, host 
         case "POST /api/protocol": return send(res, 200, known(b.path) ? R.enableStartProtocol(b.path) : { ok: false, log: ["project is not registered"] });
         case "POST /api/jobs": {
           const { kind, ...params } = b;
-          const reg = ["upgrade", "protocol", "commit", "roles"].includes(kind);
-          const need = kind === "upgrade" ? (Array.isArray(params.paths) ? params.paths : [null]) : kind === "protocol" || kind === "commit" || kind === "roles" ? [params.path] : [];
+          const reg = ["upgrade", "protocol", "commit", "roles", "uninstall"].includes(kind);
+          const need = kind === "upgrade" ? (Array.isArray(params.paths) ? params.paths : [null]) : ["protocol", "commit", "roles", "uninstall"].includes(kind) ? [params.path] : [];
           if (reg && (!need.length || !need.every((p) => typeof p === "string" && p && known(p)))) return send(res, 400, { error: "paths must be registered projects" });
           try { return send(res, 200, { jobId: R.startJob(kind, params, { onDone: onChange }) }); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
         }

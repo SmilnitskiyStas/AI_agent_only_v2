@@ -189,6 +189,12 @@
     <div class="bar"><button id="rolesSave">Зберегти</button><button id="rolesCancel" class="danger">Скасувати</button></div>
   </div>
 
+  <div class="card hide" id="unP">
+    <h2 id="unT" tabindex="-1">Видалити оркестратор</h2>
+    <div id="unBody"></div>
+    <div class="bar"><button type="button" id="unGo">Видалити</button><button type="button" id="unCancel" class="danger">Скасувати</button></div>
+  </div>
+
   <div class="card hide" id="jobC" aria-live="polite">
     <h2 id="jobTitle">Виконується…</h2>
     <div class="bar" style="margin:0 0 6px"><div class="pbar"><div class="pfill" id="jobFill" role="progressbar" aria-label="Прогрес" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div><strong id="jobPct">0%</strong></div>
@@ -449,7 +455,8 @@ function render() {
       { text: "Що нового", run: () => showNotes(p) },
       installed && { text: "Перевстановити файли оркестратора", run: () => action(`Перевстановити файли оркестратора в ${p.name}?\n\nПоточна бібліотека (v${S.library.version}) буде скопійована в проєкт, а агенти й навички згенеровані заново. Нічого не комітиться й не публікується, якщо в «Налаштуваннях» не ввімкнено автокоміт (autoCommit). Незакомічені зміни в згенерованих файлах зупинять дію.`, "/api/upgrade", { paths: [p.path], force: true }) },
       (p.dirtyGenerated || p.newGenerated) && { text: "Закомітити оновлення", run: () => action(`Закомітити змінені файли оркестратора (${(p.dirtyGenerated || 0) + (p.newGenerated || 0)}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…, .agents/skills), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path }) },
-      { text: "Прибрати", danger: true, run: () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path }) },
+      installed && { text: "Видалити оркестратор", danger: true, run: () => openUninstall(p) },
+      { text: "Прибрати зі списку", danger: true, run: () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path }) },
     ].filter(Boolean);
     const rs = installed ? rolesSummary(p) : "";
     rows.append(el("tr", {},
@@ -471,7 +478,7 @@ function sync() {
 }
 
 async function load() { S = await api("/api/state"); for (const p of [...selected]) if (!S.projects.some((x) => x.path === p)) selected.delete(p); render(); }
-const JOB_KIND = { "/api/upgrade": "upgrade", "/api/install": "install", "/api/new": "new", "/api/protocol": "protocol", "/api/commit-generated": "commit", "/api/roles": "roles" };
+const JOB_KIND = { "/api/upgrade": "upgrade", "/api/install": "install", "/api/new": "new", "/api/protocol": "protocol", "/api/commit-generated": "commit", "/api/roles": "roles", "/api/uninstall": "uninstall" };
 const ICON = { pending: "○", running: "◔", done: "✓", error: "✗", skipped: "–" };
 function renderJob(j) {
   const pct = Math.max(0, Math.min(100, Math.round(j.percent || 0)));
@@ -527,6 +534,50 @@ async function action(confirmText, path, body) {
   try { if (kind) return await runJob(kind, body); say(await api(path, body)); } catch (e) { busy = false; log(String(e)); }
   await load();
 }
+// ---- Видалення оркестратора: спершу план (нічого не змінює), потім підтвердження ----
+let unFor = null;
+function unList(title, lines, open) {
+  const box = el("details", { open }, el("summary", {}, `${title} (${lines.length})`));
+  box.append(el("div", { className: "mut", style: "max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all" }, lines.join("\n") || "нічого"));
+  return box;
+}
+async function openUninstall(p) {
+  if (busy) return;
+  let plan;
+  try {
+    plan = await api("/api/uninstall-plan", { path: p.path });
+    if (plan.error) throw new Error(plan.error);
+  } catch (e) { return log(String(e.message || e)); }
+  unFor = p.path;
+  $("unT").textContent = `Видалити оркестратор з ${p.name}`;
+  const note = (text, warn) => el("p", { style: `word-break:normal${warn ? ";color:var(--warn)" : ""}` }, text);
+  const body = [
+    el("div", { className: "mut path" }, plan.path),
+    note(plan.git
+      ? "Нічого не комітиться й не публікується. Видалення з’являться як зміни git: закомічені файли можна відновити через git, незакомічені та невідстежувані — неможливо."
+      : "Це не репозиторій git: видалені файли відновити неможливо.", !plan.git),
+    unList("Буде видалено", plan.remove),
+    unList("Буде змінено", plan.edit.map((e) => `${e.file}: ${e.what.join(", ")}`), true),
+    unList("Залишиться", plan.keep.map((k) => `${k.file} — ${k.why}`), true),
+  ];
+  if (plan.git && plan.unrestorable.length) body.push(note("⚠ Частину змін git не відновить.", true), unList("Не відновити через git", plan.unrestorable));
+  $("unGo").disabled = plan.dirty.length > 0;
+  if (plan.dirty.length) {
+    const cb = el("input", { type: "checkbox", id: "unDirty" });
+    cb.onchange = () => { $("unGo").disabled = !cb.checked; };
+    body.push(note(`⚠ Є незакомічені зміни в згенерованих файлах (${plan.dirty.length}). Спершу закомітьте або відкотіть їх.`, true), unList("Змінені файли", plan.dirty, true), el("label", {}, cb, " Видалити попри незакомічені зміни"));
+  }
+  $("unBody").replaceChildren(...body);
+  $("unP").classList.remove("hide"); $("unP").scrollIntoView({ block: "nearest" }); $("unT").focus({ preventScroll: true });
+}
+$("unCancel").onclick = () => { $("unP").classList.add("hide"); unFor = null; };
+$("unGo").onclick = () => {
+  if (busy || !unFor) return;
+  const body = { path: unFor, allowDirty: !!$("unDirty")?.checked };
+  $("unCancel").onclick();
+  action("", "/api/uninstall", body);
+};
+
 async function showNotes(p) {
   const c = await api(`/api/changelog?path=${encodeURIComponent(p.path)}`);
   $("notes").classList.remove("hide"); $("notesT").textContent = `${p.name}: що нового ${c.from} → ${c.to}`;
