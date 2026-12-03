@@ -11,7 +11,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 ## Unreleased
 
 - Модулі програми: `modules/<назва>/` з `module.yaml`, маршрутами, панеллю та інструкцією; Vast.ai перенесено в `modules/vast/` без зміни поведінки (команда `scripts/vast.mjs` лишилася).
-- Документація: README скорочено, розділи перенесено в `docs/` (ARCHITECTURE, APP, VAST), додано правила нових можливостей (`docs/RULES.md`); технічну специфікацію та аудит міграції перенесено в `docs/history/`.
+- Документація: README скорочено, розділи перенесено в `docs/` (ARCHITECTURE, APP; інструкція Vast.ai — `modules/vast/README.md`), додано правила нових можливостей (`docs/RULES.md`); технічну специфікацію та аудит міграції перенесено в `docs/history/`.
 
 ## 2.15.1
 
