@@ -1,0 +1,147 @@
+# Як влаштована бібліотека
+
+Моделі, routing, артефакти, створення агентів і skills. Коротко про проєкт — у [README](../README.md).
+
+## Model tiers
+
+Спільний шар ніколи не називає конкретну модель — лише tier:
+
+| Tier | Для чого | Claude | Codex |
+|---|---|---|---|
+| `cheap` | routing, PM, discovery, summarization, mechanical edits, класифікація | `haiku` | `gpt-6-luna` |
+| `standard` | звичайний coding, frontend, backend, tests, normal review | `sonnet` | `gpt-6.2-sol` |
+| `reasoning` | архітектура, hard debugging, security-design, міграції, concurrency, offline sync | `opus` | `gpt-6.2-sol` |
+| `frontier` | лише ескалація, коли `reasoning` не впорався | `fable` | `gpt-6.2-astra` |
+
+Назви моделей у таблиці можуть застаріти, джерело істини — map-файли. Резолвинг — тільки в `adapters/<runtime>/model-map.yaml`. Головне правило:
+**найдешевший tier, який стабільно виконує задачу.** Router підвищує за ризиком, знижує
+для тривіальних задач; ручна вказівка користувача має пріоритет.
+Деталі — [`workflow/model-routing.md`](../workflow/model-routing.md).
+
+## Як працює routing
+
+```
+запит → task-intake (класифікація: type/complexity/risk/ambiguity/tier)
+         ├─ ambiguity/risk високі → requirements-analyst (grill-me → READY | NEEDS_HUMAN_INPUT)
+         ├─ незнайома область     → project-researcher / native Explore (read-only)
+         ├─ architecture impact   → project-architect (ADR)
+         └─ інакше → одразу до агента-власника, найдешевший tier
+
+реалізація → context-manager (minimum-sufficient context package)
+           → агент виконує ЛИШЕ свою відповідальність
+           → task log → handoff (блокер → project-manager)
+           → review-orchestrator (які review потрібні) → незалежний reviewer
+           → human gate на critical/irreversible
+```
+
+Routing **пропорційний задачі**: "зміни колір кнопки" не запускає
+requirements→research→architect→PM→QA→security→review→docs
+([`workflow/`](../workflow/), spec §77).
+
+## Розподіл роботи між runtime (Claude ↔ Codex)
+
+Незалежну, чітко окреслену задачу можна делегувати Codex CLI у фоні, в ізольованому
+git worktree — сесія Claude Code не блокується, а перевіряє результат сама (це і є
+незалежний review, `workflow/review-policy.md`):
+
+```bash
+node scripts/dispatch-codex.mjs start --slug my-task --task-file task.md   # у фоні
+node scripts/dispatch-codex.mjs status  --slug my-task                     # перевірити прогрес
+node scripts/dispatch-codex.mjs collect --slug my-task --full              # diff + review
+node scripts/dispatch-codex.mjs cleanup --slug my-task                     # після мержу
+```
+
+Напівавтоматично: Claude пропонує делегування (текст задачі, worktree, sandbox mode) і
+запускає лише після підтвердження людини; мерж `codex/<slug>` — завжди окремий human
+gate, незалежно від того, наскільки чистий diff (`workflow/human-gates.md`). Деталі —
+[`workflow/cross-runtime-delegation.md`](../workflow/cross-runtime-delegation.md),
+процедура для агента — `skills/workflow/delegate-to-codex/SKILL.md`.
+
+## Artifacts, DAG, handoffs, human gates
+
+- **Artifacts** ([`workflow/artifact-policy.md`](../workflow/artifact-policy.md)) — агенти
+  обмінюються версійованими результатами через `.ai/artifacts/**`
+  (`API_CONTRACT`, `DATA_SCHEMA`, `UI_SPEC`, `RESEARCH_REPORT`, ...). Frontend будує
+  проти contract-артефакту, не чекаючи завершення backend.
+- **Task DAG** ([`workflow/task-dag.md`](../workflow/task-dag.md)) — задачі залежать від
+  артефактів (`requires_artifacts`), а не тільки від інших задач. Vertical slices.
+- **Interaction Gate** ([`workflow/agent-communication-policy.md`](../workflow/agent-communication-policy.md))
+  — cross-agent запити перевіряються (відповідь уже в артефакті/доках? блокуюче?
+  правильний адресат?) → `ALLOW | REJECT | REDIRECT`.
+- **Handoffs** ([`workflow/handoff-policy.md`](../workflow/handoff-policy.md)) — блокер
+  завжди йде через `project-manager`.
+- **Review** ([`workflow/review-policy.md`](../workflow/review-policy.md)) — reviewer ≠
+  сесія-імплементатор; ліміт autonomous fix-циклів (2), далі human review.
+- **Human gates** ([`workflow/human-gates.md`](../workflow/human-gates.md)) — destructive
+  migration, prod data deletion, architecture replacement, auth/security boundary,
+  secrets, payment flow, legal — завжди явне підтвердження людини.
+
+## Як створити нового агента
+
+```
+1.  cp templates/agent-template.md agents/<category>/<id>.md
+2.  id (kebab-case, = ім'я файлу), category, version
+3.  summary — одне речення (живить auto-delegation)
+4.  responsibilities — вузький набір; must_not — жорсткі guardrails
+5.  default_model_tier + allowed_model_tiers
+6.  risk_escalation — лише ризики, що змінюють tier
+7.  required_context — іменовані зрізи (не шляхи)
+8.  produces — code/tests/task-log + типи артефактів
+9.  skills — id під skills/  (workflow/create-adr тощо)
+10. handoff_targets — тільки наявні агент-id
+11. tools — capability-назви (read/search/edit/shell/...) або пропустити
+12. body — project/stack-agnostic інструкція; правила — посиланням на workflow/*
+13. node scripts/validate-config.mjs
+14. node scripts/sync-agents.mjs  → перевірити .claude/agents/<id>.md і .codex/agents/<id>.toml
+```
+
+## Як створити новий skill
+
+```
+1.  mkdir skills/<domain>/<slug> && $EDITOR skills/<domain>/<slug>/SKILL.md
+2.  frontmatter: name (унікальний slug), description (trigger-shaped: "Use when ...")
+3.  розділи: When · Steps · Validation · Escalation
+4.  одна компетенція; не дублювати engineering-standards
+5.  послатися на нього з agents/<...>.md `skills:` за потреби
+6.  node scripts/sync-agents.mjs && node scripts/validate-config.mjs
+```
+
+## Project state (не в бібліотеці)
+
+`.claude/docs/`, `.claude/tasks/`, `.claude/logs/`, `.ai/artifacts/`, `.ai/memory/` —
+стан конкретного проєкту, створюється під час роботи, **не комітиться назад**. У memory
+потрапляє лише підтверджене кодом / рішенням людини / accepted ADR / завершеною задачею
+(spec §33). `.ai/memory/known-issues.md` читається **retrieval-ом** за областю, не
+цілком.
+
+### Memory bank (робоча пам'ять)
+
+Розширення `.ai/memory/`, не окрема система: `activeContext.md` (поточний фокус + наступна дія,
+перезаписується, ≤ 40 рядків), `inbox.md` (сирі нотатки), `progress.md` (віхи). Skill `memory-bank`
+(`init / status / log / reflect / archive`, також природною мовою); hook `session-context` на старті
+сесії підкладає заповнений `activeContext.md` (≤ 2000 символів) і `compact-restore` робить те саме після
+compact. Політика: `workflow/memory-bank.md`. Вимкнути: `session_context: off` у `.ai/hooks.config.yaml`.
+
+## Метрики
+
+`node scripts/report-agent-usage.mjs` — з task-логів зводить per agent/tier: кількість
+задач, retry %, human-fix %, review findings. Ціль — знайти найдешевший tier, що
+стабільно дає потрібну якість (spec §48). Точна вартість токенів не потрібна.
+
+## Тести routing
+
+[`tests/routing-scenarios.md`](../tests/routing-scenarios.md) — сценарії з очікуваним
+агентом / tier / (не)запущеними агентами / human gate. Acceptance провалено, якщо
+тривіальний запит тягне важкий pipeline (spec §77).
+
+## Troubleshooting
+
+| Симптом | Дія |
+|---|---|
+| `sync --check` падає | `node scripts/sync-agents.mjs` — generated files застаріли |
+| `validate-config` non-zero | читати помилки: dup id, unresolved handoff/skill, default tier не в allowed, cyclic DAG |
+| агент не підхоплюється в Claude | перевірити `.claude/agents/<id>.md` frontmatter; `name` = id; `/agents` у сесії |
+| Codex не бачить ролей | `[agents] enabled = true` в `config.toml`; `.codex/agents/*.toml` у корені проєкту (trusted) |
+| модель tier не резолвиться | `adapters/<runtime>/model-map.yaml` — усі три tier присутні; звірити назви з `claude`/`codex` версією |
+| skill не тригериться | `description` має бути trigger-shaped; slug унікальний |
+| Codex-моделі змінилися | оновити `adapters/codex/model-map.yaml`; `notice.model_migrations` в `~/.codex/config.toml` |

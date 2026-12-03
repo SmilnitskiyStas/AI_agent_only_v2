@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Документація: README скорочено, розділи перенесено в `docs/` (ARCHITECTURE, APP, VAST), додано правила нових можливостей (`docs/RULES.md`); технічну специфікацію та аудит міграції перенесено в `docs/history/`.
+
 ## 2.15.1
 
 - Fix: Vast.ai — пошук пропозицій нестабільний, тому запит і запуск тепер повторюють його до 5 разів (раніше вільна пропозиція могла вважатися недоступною).

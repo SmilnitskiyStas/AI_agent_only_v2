@@ -3,14 +3,14 @@
 How the repository changed from v1 (Claude-only prose personas) to v2 (vendor-neutral
 shared library + adapters), and what a consuming project must do.
 
-Full rationale: `AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md`. Phase-by-phase audit:
-`MIGRATION_AUDIT.md`.
+Full rationale: `docs/history/AI_AGENT_ONLY_V2_TECHNICAL_SPEC.md`. Phase-by-phase audit:
+`docs/history/MIGRATION_AUDIT.md`.
 
 ## Status by phase
 
 | Phase | What | State |
 |---|---|---|
-| 0 | Audit | done — `MIGRATION_AUDIT.md` |
+| 0 | Audit | done — `docs/history/MIGRATION_AUDIT.md` |
 | 1 | Shared schema, workflow policies, templates | done — `schemas/`, `workflow/`, `templates/` |
 | 2 | Migrate 16 agents to shared defs | done — `agents/**` |
 | 3 | Claude adapter + generator + skills reorg | done — `scripts/`, `adapters/claude/`, `skills/**` |
