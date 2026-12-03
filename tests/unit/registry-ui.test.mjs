@@ -132,6 +132,38 @@ test("commitGenerated commits only generated files, unblocks the next update, an
   rmSync(base, { recursive: true, force: true });
 });
 
+test("commitGenerated: a staged change of line endings only is cleared, not reported as a failure", async () => {
+  const home = mkdtempSync(join(tmpdir(), "reg-home-eol-"));
+  const base = mkdtempSync(join(tmpdir(), "reg-proj-eol-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  const proj = join(base, "p");
+  mkdirSync(proj);
+  const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", ...a], { cwd: proj, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("config", "core.autocrlf", "true");
+  assert.ok(R.install(proj).ok);
+  const file = ".agent-system/VERSION";
+  const version = readFileSync(join(proj, file), "utf8").trim();
+  writeFileSync(join(proj, file), version + "\r\n");
+  git("add", "-A"); git("commit", "-q", "-m", "base with CRLF in the repository");
+  // what a plain "git add" can leave behind: the index holds LF, the repository and the file hold CRLF
+  writeFileSync(join(base, "lf"), version + "\n");
+  const blob = git("hash-object", "-w", "--no-filters", join(base, "lf")).stdout.trim();
+  git("update-index", "--cacheinfo", `100644,${blob},${file}`);
+  assert.ok(git("diff", "--cached", "--name-only").stdout.includes(file), "precondition: staged");
+  const head = git("rev-parse", "HEAD").stdout;
+  for (const commit of [R.commitGenerated, R.commitGeneratedAsync]) {
+    git("update-index", "--cacheinfo", `100644,${blob},${file}`);
+    const r = await commit(proj);
+    assert.ok(r.ok, r.log.join("\n"));
+    assert.equal(git("diff", "--cached", "--name-only").stdout, "", "nothing left staged");
+    assert.equal(git("rev-parse", "HEAD").stdout, head, "no empty commit");
+  }
+  rmSync(home, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true });
+});
+
 test("ui server calls onChange after a POST action (the tray refreshes its status from it)", async () => {
   const home = mkdtempSync(join(tmpdir(), "ui-home2-"));
   process.env.AGENT_SYSTEM_HOME = home;

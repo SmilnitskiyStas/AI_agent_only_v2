@@ -347,6 +347,8 @@ ${(r.stdout || "") + (r.stderr || "")}`.trim()); return r; };
   return { ok: r.status === 0, from: before, to: libraryInfo().version, log };
 }
 
+const EOL_ONLY = "nothing to commit in generated files: only line endings differed";
+
 // Commit only the generated orchestrator files (e.g. the result of a previous update) so the next update can run.
 export function commitGenerated(path) {
   const p = norm(path);
@@ -363,6 +365,13 @@ export function commitGenerated(path) {
   const hasHead = git(p, "rev-parse", "--verify", "-q", "HEAD").status === 0;
   if (!hasHead && !git(p, "diff", "--cached", "--name-only").stdout.split("\n").filter(Boolean).every((x) => staged.includes(x))) return { ok: false, log: [...log, "the repository has no commits yet and other files are staged — commit them first"] };
   const r = g(...ident, "-c", "core.autocrlf=false", "commit", "-q", "-m", `chore: agent-system v${o.version}`, ...(hasHead ? ["--", ...paths] : []));
+  // "git add" follows the project's line-ending settings, the commit does not: what was staged may differ
+  // from the last commit in line endings only. Then there is nothing to commit, only a stale index.
+  if (r.status !== 0 && hasHead) {
+    g("reset", "-q", "--", ...paths);
+    if (!git(p, "status", "--porcelain", "--untracked-files=no", "--", ...paths).stdout.trim()) return { ok: true, log: [...log, EOL_ONLY] };
+    g("add", "--", ...addPaths);
+  }
   return { ok: r.status === 0, files: staged.length, log };
 }
 
@@ -409,6 +418,11 @@ export async function commitGeneratedAsync(path) {
   const hasHead = (await gitA(p, "rev-parse", "--verify", "-q", "HEAD")).status === 0;
   if (!hasHead && !(await gitA(p, "diff", "--cached", "--name-only")).stdout.split("\n").filter(Boolean).every((x) => staged.includes(x))) return { ok: false, log: [...log, "the repository has no commits yet and other files are staged — commit them first"] };
   const r = await g(...ident, "-c", "core.autocrlf=false", "commit", "-q", "-m", `chore: agent-system v${o.version}`, ...(hasHead ? ["--", ...paths] : []));
+  if (r.status !== 0 && hasHead) { // see commitGenerated
+    await g("reset", "-q", "--", ...paths);
+    if (!(await gitA(p, "status", "--porcelain", "--untracked-files=no", "--", ...paths)).stdout.trim()) return { ok: true, log: [...log, EOL_ONLY] };
+    await g("add", "--", ...addPaths);
+  }
   return { ok: r.status === 0, files: staged.length, log };
 }
 
