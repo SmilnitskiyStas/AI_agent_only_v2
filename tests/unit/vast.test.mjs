@@ -31,8 +31,8 @@ else { save(); console.log("1.12.0"); }
 
 process.env.AGENT_SYSTEM_HOME = join(tmp, "home");
 process.env.AGENT_SYSTEM_VASTAI = fake;
-const V = await import("../../scripts/lib/vast.mjs");
-const R = await import("../../scripts/lib/render.mjs");
+const V = await import("../../modules/vast/lib/vast.mjs");
+const R = await import("../../modules/vast/lib/render.mjs");
 
 // fake ssh/scp: ssh succeeds unless FAKE_FAIL matches the command; a download writes the asked frames
 const sshLog = join(tmp, "ssh.log");

@@ -13,7 +13,7 @@ Codex CLI (і в майбутніх runtime) без переписування �
 |---|---|
 | Моделі, routing, артефакти, новий агент чи skill, troubleshooting | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Програма Agent System, нові проєкти, ролі, власні агенти, релізи | [docs/APP.md](docs/APP.md) |
-| Оренда GPU на Vast.ai | [docs/VAST.md](docs/VAST.md) |
+| Оренда GPU на Vast.ai | [modules/vast/README.md](modules/vast/README.md) |
 | Правила додавання нової можливості | [docs/RULES.md](docs/RULES.md) |
 | План упорядкування та Obsidian | [docs/SYSTEM_PLAN_UA.md](docs/SYSTEM_PLAN_UA.md) |
 | Зміни по версіях | [CHANGELOG.md](CHANGELOG.md) |
@@ -37,6 +37,7 @@ adapters/
 scripts/           sync-agents · validate-config · doctor · release · ui-server · vast ·
                    apply-hook-settings · dispatch-codex  (Node ≥18, 0 deps)
 app/  ui/          десктопна програма Agent System і сторінка в її вікні
+modules/           підключувані можливості програми (vast/): логіка, маршрути, панель, інструкція
 roles/ profiles/   набори агентів для проєкту
 docs/              документація; docs/history/ — документи переходу з v1
 .claude/  .codex/  GENERATED adapter output (+ .claude/commands/ — 7 hand-maintained)

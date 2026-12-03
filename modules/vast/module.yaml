@@ -1,0 +1,8 @@
+id: vast
+title: "Vast.ai (GPU)"
+description: "Оренда GPU для рендеру кадрів Blender: запуск лише за кнопкою, самовидалення інстансу."
+role: vast
+agents:
+  - gpu-operator
+skills:
+  - gpu/run-vast-gpu

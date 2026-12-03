@@ -8,7 +8,7 @@ import { ROOT } from "./core.mjs";
 import { libraryInfo } from "./version.mjs";
 import { collectForVendor, writeVendored } from "./custom.mjs";
 
-const DIRS = ["agents", "skills", "workflow", "schemas", "templates", "adapters", "scripts", "profiles", "roles", "hooks"];
+const DIRS = ["agents", "skills", "workflow", "schemas", "templates", "adapters", "scripts", "profiles", "roles", "hooks", "modules"];
 const FILES = ["VERSION", "CHANGELOG.md", "MIGRATION.md", "AGENTS.template.md", "CLAUDE.template.md"];
 
 const sha = () => { try { return execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT }).toString().trim(); } catch { return "unknown"; } };
