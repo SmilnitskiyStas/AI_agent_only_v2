@@ -1,14 +1,14 @@
 ---
 name: profile-unity-performance
 description: >-
-  Measure and improve Unity game performance - frame time, simulation tick, draw calls, memory. Use when the game is slow or before a milestone.
+  Measure and improve Unity game performance - frame time, game logic, draw calls, memory. Use when the game is slow or before a milestone.
 ---
 
 # Profile Unity Performance
 
 ## Steps
-1. Fix the target machine, resolution, frame rate and a repeatable worst-case scene (large city, max speed).
-2. Measure first: Profiler or recorded markers; split simulation, scripts, rendering, memory.
+1. Fix the target machine, resolution, frame rate and a repeatable worst-case scene (the most loaded moment of the game).
+2. Measure first: Profiler or recorded markers; split game logic, scripts, rendering, memory.
 3. Fix the largest cost: batching and instancing, LODs, pooling, update frequency, jobs.
 4. Measure again with the same scene and report before and after.
 

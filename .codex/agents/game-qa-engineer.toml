@@ -36,8 +36,8 @@ Default: standard (allowed: cheap, standard). Escalation/downgrade: workflow/mod
 Apply these skills when relevant:
 - `run-unity-tests` — Run Unity EditMode and PlayMode tests and compile checks from the command line and read the results. Use after changing C# code in a Unity project.
 - `playtest-game` — Run and record a playtest - goals, scenario, observations and prioritized findings. Use after a playable build or mechanic is ready.
-- `profile-unity-performance` — Measure and improve Unity game performance - frame time, simulation tick, draw calls, memory. Use when the game is slow or before a milestone.
+- `profile-unity-performance` — Measure and improve Unity game performance - frame time, game logic, draw calls, memory. Use when the game is slow or before a milestone.
 
 ## Handoff
-May hand off to: unity-developer, simulation-engineer, game-designer, project-manager. A blocker always goes through project-manager.
+May hand off to: unity-developer, game-systems-engineer, game-designer, project-manager. A blocker always goes through project-manager.
 """

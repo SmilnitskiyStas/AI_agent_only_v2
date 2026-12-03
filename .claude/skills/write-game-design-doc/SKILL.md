@@ -12,8 +12,9 @@ x-generated-from: skills/gamedev/write-game-design-doc/SKILL.md
 2. Write `docs/design/GDD.md` in the game project:
    - pitch in two sentences, audience, platform, 3-4 design pillars;
    - core loop (what the player does every minute), mid loop (every session), long loop (growth);
-   - starting state: one small business, what limits it, what unlocks growth;
-   - systems and how they feed each other (money, traffic, prices, law, events);
+   - genre, 2D or 3D, and the genre pack (`select-genre-pack`);
+   - starting state, what limits the player and what unlocks progress;
+   - systems and how they feed each other;
    - win, loss and recovery states; difficulty; what is explicitly out of scope.
 3. Give each system its own file in `docs/design/` once it outgrows a section.
 4. Mark every open question and every number that is a guess.

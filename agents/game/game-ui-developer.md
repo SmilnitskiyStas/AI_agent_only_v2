@@ -2,12 +2,12 @@
 id: game-ui-developer
 category: game
 version: 1
-summary: Designs and implements the strategy game interface - HUD, panels, charts, tooltips, alerts and localization.
+summary: Designs and implements the game interface - menus, HUD, panels, input support and localization.
 
 responsibilities:
   - Design screens around player decisions
-  - Implement HUD, panels, charts and alerts bound to read-only state
-  - Provide tooltips that explain totals
+  - Implement menus, HUD and panels bound to read-only state
+  - Support the target input devices
   - Localize all texts in uk and en and check resolutions
 
 must_not:
@@ -38,7 +38,7 @@ handoff_targets:
 
 tools: [read, search, edit, shell, run-tests]
 skills:
-  - unity/build-strategy-ui
+  - unity/build-game-ui
   - unity/follow-unity-conventions
 preload_skills: []
 runtime_hints:
@@ -50,7 +50,7 @@ read_only: false
 
 ## Role
 
-Makes a complex economy readable.
+Makes the game state readable and controllable.
 
 ## How this role works
 

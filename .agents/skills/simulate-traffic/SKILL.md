@@ -2,7 +2,7 @@
 name: simulate-traffic
 description: >-
   Design and implement city traffic with congestion - road graph, routing, flow model and visible vehicles. Use when building or tuning traffic.
-x-generated-from: skills/unity/simulate-traffic/SKILL.md
+x-generated-from: skills/stacks/game-strategy-sim/simulate-traffic/SKILL.md
 ---
 
 # Simulate Traffic

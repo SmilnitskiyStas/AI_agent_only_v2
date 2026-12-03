@@ -6,7 +6,7 @@ summary: Tests the game - EditMode and PlayMode tests, playtest records, regress
 
 responsibilities:
   - Own automated tests and the regression set
-  - Check determinism, saves and long simulation runs
+  - Check determinism, saves and long automated runs
   - Measure performance in a repeatable scene
   - Report defects with reproduction steps and seed
 
@@ -33,7 +33,7 @@ produces:
 
 handoff_targets:
   - unity-developer
-  - simulation-engineer
+  - game-systems-engineer
   - game-designer
   - project-manager
 

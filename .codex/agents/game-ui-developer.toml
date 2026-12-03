@@ -1,7 +1,7 @@
 # GENERATED — DO NOT EDIT. Source: agents/game/game-ui-developer.md. Regenerate: node scripts/sync-agents.mjs
 
 name = "game-ui-developer"
-description = "Designs and implements the strategy game interface - HUD, panels, charts, tooltips, alerts and localization."
+description = "Designs and implements the game interface - menus, HUD, panels, input support and localization."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
@@ -10,7 +10,7 @@ developer_instructions = """
 
 ## Role
 
-Makes a complex economy readable.
+Makes the game state readable and controllable.
 
 ## How this role works
 
@@ -33,7 +33,7 @@ Default: standard (allowed: standard). Escalation/downgrade: workflow/model-rout
 
 ## Skills
 Apply these skills when relevant:
-- `build-strategy-ui` — Build the interface of a strategy game - HUD, panels, tables, charts, tooltips, alerts and localization. Use when adding or changing game UI.
+- `build-game-ui` — Build a game interface - menus, HUD, panels, input and localization. Use when adding or changing game UI in any genre.
 - `follow-unity-conventions` — Rules for changing a Unity project safely - meta files, scenes, prefabs, ScriptableObjects and performance basics. Use before editing code or assets in a Unity project.
 
 ## Handoff

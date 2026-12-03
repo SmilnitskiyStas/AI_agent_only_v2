@@ -1,7 +1,7 @@
 # GENERATED — DO NOT EDIT. Source: agents/game/narrative-designer.md. Regenerate: node scripts/sync-agents.mjs
 
 name = "narrative-designer"
-description = "Designs events and storylines - corruption, legal trouble, disasters, crises - as data with choices and consequences, in uk and en."
+description = "Designs story, characters, dialogue, quests and events as data with choices and consequences, in uk and en."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
@@ -10,7 +10,7 @@ developer_instructions = """
 
 ## Role
 
-Gives the city its pressure and its stories. Effects on money are agreed with `economy-designer`.
+Gives the game its voice and stakes. Effects on numbers are agreed with `balance-designer`.
 
 ## How this role works
 
@@ -33,8 +33,8 @@ Default: standard (allowed: cheap, standard). Escalation/downgrade: workflow/mod
 
 ## Skills
 Apply these skills when relevant:
-- `design-game-events` — Design game events and storylines - corruption, legal trouble, disasters, crises - as data with conditions, choices and consequences. Use when adding random or scripted events.
+- `design-narrative` — Design story, characters, dialogue, quests and in-game events as data with conditions, choices and consequences. Use when a game needs narrative content in any genre.
 
 ## Handoff
-May hand off to: game-designer, economy-designer, game-ui-developer, project-manager. A blocker always goes through project-manager.
+May hand off to: game-designer, balance-designer, game-ui-developer, project-manager. A blocker always goes through project-manager.
 """

@@ -2,7 +2,7 @@
 name: model-game-economy
 description: >-
   Model and balance a game economy - money flows, prices, inflation and growth - and check it with simulation runs. Use when designing or tuning prices, income, loans or inflation.
-x-generated-from: skills/gamedev/model-game-economy/SKILL.md
+x-generated-from: skills/stacks/game-strategy-sim/model-game-economy/SKILL.md
 ---
 
 # Model Game Economy

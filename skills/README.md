@@ -41,6 +41,9 @@ Everything tied to one framework / platform. `skills/stacks/nextjs-marketing/` c
 A project selects one stack pack. The role definitions in `agents/` stay stack-neutral
 and reference domain skills; the stack pack supplies the framework detail.
 
+Genre packs for games (`skills/stacks/game-<genre>/`) are connected per project through
+`.ai/agent-overlay.yaml`; the `gamedev/select-genre-pack` skill holds the overlay block of each pack.
+
 ## Format
 
 Each skill is a directory with `SKILL.md` (YAML frontmatter `name` + `description`, then

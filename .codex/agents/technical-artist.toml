@@ -34,10 +34,10 @@ Default: standard (allowed: standard). Escalation/downgrade: workflow/model-rout
 
 ## Skills
 Apply these skills when relevant:
-- `create-game-asset` — Create or prepare a game asset - Blender model, texture, icon or sound - and import it into Unity with budgets and a licence record. Use when the game needs art or audio.
-- `profile-unity-performance` — Measure and improve Unity game performance - frame time, simulation tick, draw calls, memory. Use when the game is slow or before a milestone.
+- `create-game-asset` — Create or prepare a game asset - Blender model, sprite, texture, icon or sound - and import it into Unity with budgets and a licence record. Use when the game needs art or audio.
+- `profile-unity-performance` — Measure and improve Unity game performance - frame time, game logic, draw calls, memory. Use when the game is slow or before a milestone.
 - `check-media-rights` — Check rights for music, footage, images, brands and people in media content. Use before shooting, editing or publishing.
 
 ## Handoff
-May hand off to: media-prompt-engineer, unity-developer, world-designer, project-manager. A blocker always goes through project-manager.
+May hand off to: media-prompt-engineer, unity-developer, level-designer, project-manager. A blocker always goes through project-manager.
 """

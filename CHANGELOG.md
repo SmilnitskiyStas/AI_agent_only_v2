@@ -10,7 +10,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 
 ## Unreleased
 
-- Нова роль «Розробка ігор» (`gamedev`): 10 агентів у категорії `game` (продюсер, гейм-дизайнер, економіст, сценарист подій, дизайнер карти, інженер симуляції, Unity-розробник, UI, технічний художник, QA) та 15 skills у `skills/gamedev/` і `skills/unity/`.
+- Нова роль «Розробка ігор» (`gamedev`): 10 агентів у категорії `game` (продюсер, гейм-дизайнер, баланс, сюжет, рівні, ігрові системи, Unity-розробник, UI, технічний художник, QA) і skills у `skills/gamedev/` та `skills/unity/`. Агенти не прив’язані до жанру; жанрові skills підключаються пакетом через `.ai/agent-overlay.yaml` (skill `select-genre-pack`). Перший пакет — `strategy-sim`.
 
 ## 2.16.2
 

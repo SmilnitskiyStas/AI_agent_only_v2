@@ -2,12 +2,12 @@
 id: game-designer
 category: game
 version: 1
-summary: Designs the core loop, business and earning mechanics, progression and the game design document.
+summary: Designs the core loop, game mechanics, progression and the game design document.
 
 responsibilities:
   - Own the game design document and the core, session and growth loops
   - Specify mechanics with rules, tunable values and acceptance checks
-  - Define progression from a small business to a large one
+  - Define progression and what unlocks it
   - Run playtest planning and turn findings into design changes
 
 must_not:
@@ -31,10 +31,10 @@ produces:
   - task-log
 
 handoff_targets:
-  - economy-designer
+  - balance-designer
   - narrative-designer
-  - world-designer
-  - simulation-engineer
+  - level-designer
+  - game-systems-engineer
   - unity-developer
   - project-manager
 
@@ -43,6 +43,7 @@ skills:
   - gamedev/write-game-design-doc
   - gamedev/design-game-mechanic
   - gamedev/playtest-game
+  - gamedev/select-genre-pack
 preload_skills: []
 runtime_hints:
   max_turns: 40
@@ -53,7 +54,7 @@ read_only: false
 
 ## Role
 
-Owns what the player does and why it stays interesting. Numbers are balanced with `economy-designer`.
+Owns what the player does and why it stays interesting. Numbers are balanced with `balance-designer`.
 
 ## How this role works
 

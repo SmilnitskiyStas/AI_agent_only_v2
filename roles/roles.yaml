@@ -67,14 +67,14 @@ roles:
       - copywriter
   gamedev:
     title: "Розробка ігор"
-    description: "Команда для гри на Unity: продюсер, гейм-дизайн, економіка, події, карта, симуляція, код, інтерфейс, арт і тестування."
+    description: "Команда для гри на Unity будь-якого жанру: продюсер, дизайн, баланс, сюжет, рівні, системи, код, інтерфейс, арт і тестування."
     agents:
       - game-producer
       - game-designer
-      - economy-designer
+      - balance-designer
       - narrative-designer
-      - world-designer
-      - simulation-engineer
+      - level-designer
+      - game-systems-engineer
       - unity-developer
       - game-ui-developer
       - technical-artist

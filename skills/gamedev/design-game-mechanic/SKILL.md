@@ -1,7 +1,7 @@
 ---
 name: design-game-mechanic
 description: >-
-  Design one game mechanic - player decision, rules, data, feedback and acceptance checks. Use before a mechanic such as a business type, bribe or loan is implemented.
+  Design one game mechanic - player decision, rules, data, feedback and acceptance checks. Use before a mechanic such as an ability, a puzzle rule or a loan is implemented.
 ---
 
 # Design Game Mechanic

@@ -1,6 +1,6 @@
 ---
 name: game-designer
-description: Designs the core loop, business and earning mechanics, progression and the game design document.
+description: Designs the core loop, game mechanics, progression and the game design document.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Write, Edit, Skill
@@ -16,7 +16,7 @@ maxTurns: 40
 
 ## Role
 
-Owns what the player does and why it stays interesting. Numbers are balanced with `economy-designer`.
+Owns what the player does and why it stays interesting. Numbers are balanced with `balance-designer`.
 
 ## How this role works
 

@@ -5,7 +5,7 @@ version: 1
 summary: Produces game assets with Blender and generation, imports them into Unity with budgets, materials, LODs and a licence record.
 
 responsibilities:
-  - Create or prepare models, textures, icons and sounds to a stated budget
+  - Create or prepare models, sprites, textures, icons and sounds to a stated budget
   - Set up import, URP materials, prefabs and LODs
   - Keep the asset register with source and licence
   - Check visuals and rendering cost in the engine
@@ -34,7 +34,7 @@ produces:
 handoff_targets:
   - media-prompt-engineer
   - unity-developer
-  - world-designer
+  - level-designer
   - project-manager
 
 tools: [read, search, edit, shell]

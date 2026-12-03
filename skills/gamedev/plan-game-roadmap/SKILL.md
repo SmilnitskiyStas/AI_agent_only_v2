@@ -12,7 +12,7 @@ description: >-
 3. Plan milestones (prototype, vertical slice, early access or demo, release), each with a playable result
    and an exit check.
 4. Keep a cut list: what is dropped first when time runs out.
-5. List risks with an early test for each (simulation performance and "is it fun" come first).
+5. List risks with an early test for each (the riskiest technology and "is it fun" come first).
 6. Release preparation: current Steamworks rules for the store page, fees, review time and the disclosure of
    AI-generated content; asset and audio licences (`check-media-rights`).
 

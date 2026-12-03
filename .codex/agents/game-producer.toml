@@ -35,6 +35,7 @@ Default: reasoning (allowed: reasoning). Escalation/downgrade: workflow/model-ro
 ## Skills
 Apply these skills when relevant:
 - `plan-game-roadmap` — Plan scope, vertical slice, milestones, risks and Steam release preparation for a game. Use when starting a game, cutting scope or deciding what to build next.
+- `select-genre-pack` — Choose the genre of a game project and connect its genre skill pack to the agents through .ai/agent-overlay.yaml. Use once when a game project is set up or its genre changes.
 
 ## Handoff
 May hand off to: game-designer, project-architect, project-manager. A blocker always goes through project-manager.

@@ -1,6 +1,6 @@
 ---
 name: unity-developer
-description: "Implements Unity gameplay and presentation in C# - camera, building, input, saves integration, editor tools."
+description: "Implements Unity gameplay and presentation in C# - player control, camera, input, saves integration, editor tools."
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Write, Edit, Bash, Skill

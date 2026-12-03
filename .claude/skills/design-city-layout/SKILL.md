@@ -2,7 +2,7 @@
 name: design-city-layout
 description: >-
   Design a city map for a strategy game - roads, districts, zoning, business locations and traffic bottlenecks. Use when creating or revising a map.
-x-generated-from: skills/gamedev/design-city-layout/SKILL.md
+x-generated-from: skills/stacks/game-strategy-sim/design-city-layout/SKILL.md
 ---
 
 # Design City Layout

@@ -37,6 +37,7 @@ handoff_targets:
 tools: [read, search, edit, web]
 skills:
   - gamedev/plan-game-roadmap
+  - gamedev/select-genre-pack
 preload_skills: []
 runtime_hints:
   max_turns: 40

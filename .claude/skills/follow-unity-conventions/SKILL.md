@@ -14,7 +14,7 @@ x-generated-from: skills/unity/follow-unity-conventions/SKILL.md
 
 ## Code
 - Game data lives in ScriptableObjects or data files, not in constants inside scripts.
-- Simulation logic goes into the engine-free assembly; MonoBehaviours only present and forward input.
+- Engine-independent rules go into the core assembly; MonoBehaviours only present and forward input.
 - No `Find*` or allocations in per-frame code; pool objects that spawn often.
 - Serialized field renames keep `FormerlySerializedAs`.
 

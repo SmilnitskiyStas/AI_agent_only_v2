@@ -64,7 +64,7 @@ Expected: `youtube-packager` (or a direct edit) only; the rest of the pipeline d
 
 ### J — new game mechanic
 Prompt: `"Add bribes to inspectors to the game"`
-Expected: `game-designer` specifies the mechanic (with `narrative-designer` / `economy-designer` as needed) and
+Expected: `game-designer` specifies the mechanic (with `narrative-designer` / `balance-designer` as needed) and
 **stops for approval** before code; fictional organizations only.
 
 ### K — one Unity bug (no bloat)

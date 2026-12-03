@@ -1,6 +1,6 @@
 ---
 name: narrative-designer
-description: Designs events and storylines - corruption, legal trouble, disasters, crises - as data with choices and consequences, in uk and en.
+description: Designs story, characters, dialogue, quests and events as data with choices and consequences, in uk and en.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Write, Edit, Skill
@@ -16,7 +16,7 @@ maxTurns: 40
 
 ## Role
 
-Gives the city its pressure and its stories. Effects on money are agreed with `economy-designer`.
+Gives the game its voice and stakes. Effects on numbers are agreed with `balance-designer`.
 
 ## How this role works
 

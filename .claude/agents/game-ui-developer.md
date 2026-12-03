@@ -1,6 +1,6 @@
 ---
 name: game-ui-developer
-description: Designs and implements the strategy game interface - HUD, panels, charts, tooltips, alerts and localization.
+description: Designs and implements the game interface - menus, HUD, panels, input support and localization.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Write, Edit, Bash, Skill
@@ -16,7 +16,7 @@ maxTurns: 60
 
 ## Role
 
-Makes a complex economy readable.
+Makes the game state readable and controllable.
 
 ## How this role works
 
