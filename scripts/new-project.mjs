@@ -21,6 +21,7 @@ import { ROOT } from "./lib/core.mjs";
 import { parseRoleIds, resolveRoles } from "./lib/roles.mjs";
 import { libraryInfo } from "./lib/version.mjs";
 import { catalogRoles } from "./lib/custom.mjs";
+import { createMissingInstructions } from "./lib/instructions.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(`--${n}`);
@@ -40,7 +41,6 @@ const roles = parseRoleIds(opt("roles", ""));
 try { resolveRoles(roles, catalogRoles()); } catch (e) { fail(e.message); }
 const name = opt("name", basename(dir));
 const repoName = opt("repo", basename(dir));
-const summary = opt("summary", "[одне речення: що це за продукт і для кого]");
 
 if (existsSync(dir) && readdirSync(dir).length) fail(`${dir} is not empty — new-project only creates fresh projects (use vendor-into.mjs for an existing one)`);
 
@@ -60,48 +60,7 @@ step("vendoring the orchestrator into .agent-system/");
 node(join(ROOT, "scripts/vendor-into.mjs"), dir);
 
 const lib = libraryInfo();
-writeFileSync(join(dir, "CLAUDE.md"), `# ${name}
-
-${summary}
-
-Оркестратор: agent-system v${lib.version} (\`.agent-system/\`, версія — \`.agent-system/.vendor.json\`).
-Оновлення: \`/update-agents\` (Claude Code) або \`node .agent-system/scripts/update-agent-system.mjs\`.
-
-## Старт кожної сесії / гілки
-<!-- start-protocol:start -->
-<!-- start-protocol:end -->
-
-## Правила роботи
-- Відповідай українською. Малі кроки, один PR = одна задача.
-- Спершу переюзай наявне; мінімум нового коду (правило minimal-change). Модель/effort підвищуй
-  лише після конкретної невдачі і на один рівень за раз (\`.agent-system/workflow/rules/model-budget.md\`).
-- Для доменних задач використовуй іменованих агентів з \`.claude/agents/\` (Codex: \`.codex/agents/\`).
-- Контекст між сесіями: \`.ai/memory/activeContext.md\` (memory bank).
-- Не змінюй \`.agent-system/\` вручну: проєктні розширення живуть у \`.ai/agents\`, \`.ai/skills\`, \`.ai/agent-overlay.yaml\`.
-
-## Проєкт
-<!-- Заповніть: стек, структура, команди збірки/тестів, посилання на spec. -->
-`);
-
-writeFileSync(join(dir, "AGENTS.md"), `# ${name} — інструкції для Codex
-
-${summary}
-
-Працюй малими кроками. Віддавай перевагу іменованому агенту з ростера нижче (\`.codex/agents/\`)
-замість generic \`worker\`: модель і effort уже задані. Правила проєкту — \`CLAUDE.md\`.
-
-## Старт кожної сесії / гілки
-<!-- start-protocol:start -->
-<!-- start-protocol:end -->
-
-## Ростер агентів
-<!-- roster:start -->
-<!-- roster:end -->
-
-## Model budget
-<!-- model-budget:start -->
-<!-- model-budget:end -->
-`);
+createMissingInstructions(dir, { name, summary: opt("summary") ?? undefined, version: lib.version });
 
 writeFileSync(join(dir, ".gitignore"), ".ai/logs/\n.ai/state/\n.worktrees/\n.claude/settings.local.json\nnode_modules/\n");
 

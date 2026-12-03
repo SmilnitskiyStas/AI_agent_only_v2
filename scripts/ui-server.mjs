@@ -97,8 +97,8 @@ export async function startUi({ port = 4777, open = true, onChange = null, host 
         case "POST /api/protocol": return send(res, 200, known(b.path) ? R.enableStartProtocol(b.path) : { ok: false, log: ["project is not registered"] });
         case "POST /api/jobs": {
           const { kind, ...params } = b;
-          const reg = ["upgrade", "protocol", "commit", "roles", "uninstall"].includes(kind);
-          const need = kind === "upgrade" ? (Array.isArray(params.paths) ? params.paths : [null]) : ["protocol", "commit", "roles", "uninstall"].includes(kind) ? [params.path] : [];
+          const reg = ["upgrade", "protocol", "commit", "roles", "uninstall", "docs"].includes(kind);
+          const need = kind === "upgrade" ? (Array.isArray(params.paths) ? params.paths : [null]) : ["protocol", "commit", "roles", "uninstall", "docs"].includes(kind) ? [params.path] : [];
           if (reg && (!need.length || !need.every((p) => typeof p === "string" && p && known(p)))) return send(res, 400, { error: "paths must be registered projects" });
           try { return send(res, 200, { jobId: R.startJob(kind, params, { onDone: onChange }) }); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
         }

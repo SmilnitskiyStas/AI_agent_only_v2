@@ -8,6 +8,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { ROOT, loadAgents } from "./core.mjs";
 import { vendorInto } from "./vendor.mjs";
+import { createMissingInstructions } from "./instructions.mjs";
 import { planUninstall, publicPlan, applyEdits, applyRemovals } from "./uninstall.mjs";
 import { loadRoles, resolveRoles, projectRoles } from "./roles.mjs";
 import { homeDir, homeSet, catalogRoles } from "./custom.mjs";
@@ -460,6 +461,8 @@ const COMMIT_STEP = "Автокоміт згенерованих файлів";
 const NEW_LABELS = ["Створення папки та git init", "Встановлення файлів оркестратора", GEN, "Перевірка конфігурації", "Перший коміт"];
 const PROTOCOL_LABELS = ["Додавання маркерів у CLAUDE.md / AGENTS.md", GEN, "Увімкнення хука session-context"];
 const ROLES_LABELS = [VENDOR_LABELS[0], "Оновлення копії бібліотеки в проєкті", "Оновлення складу агентів", "Видалення зайвих файлів агентів", "Перевірка конфігурації"];
+const DOCS_STEP = "Створення CLAUDE.md та AGENTS.md";
+const DOCS_LABELS = [VENDOR_LABELS[0], "Оновлення копії бібліотеки в проєкті", DOCS_STEP, GEN, "Увімкнення хука session-context"];
 const UNINSTALL_LABELS = ["Перевірка проєкту та незакомічених змін", "Прибирання записів оркестратора з налаштувань і CLAUDE.md / AGENTS.md", "Видалення файлів оркестратора", "Прибирання проєкту зі списку"];
 const COMMIT_LABELS =["Коміт згенерованих файлів оркестратора"];
 
@@ -608,17 +611,110 @@ async function protocolFlow(job, p) {
   let ok = await stepRun(job, 1, 2, "sync-agents", join(s, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], emit);
   if (ok) {
     st(job, 2, "running");
-    const runs = [["enable session-context (Claude)", ["--project", p, "--apply", "--only", "session-context"]]];
-    if (existsSync(join(p, ".codex"))) runs.push(["enable session-context (Codex)", ["--project", p, "--codex", "--apply", "--only", "session-context"]]);
-    for (const [label, args] of runs) {
-      const r = await spawnA(process.execPath, [join(s, "apply-hook-settings.mjs"), ...args]);
-      const out = r.out.trim();
-      emit(`$ ${label}${out ? `\n${out}` : ""}`);
-      if (r.status !== 0) { ok = false; st(job, 2, "error", lastLine(out) || `${label} failed`); break; }
-    }
-    if (ok) st(job, 2, "done");
+    const error = await enableSessionHook(p, emit);
+    ok = !error;
+    st(job, 2, ok ? "done" : "error", error || undefined);
   }
   job.results.push({ ok, log });
+}
+
+// Enables the session-context hook; returns an error line, or null.
+async function enableSessionHook(p, emit) {
+  const script = join(p, ".agent-system", "scripts", "apply-hook-settings.mjs");
+  const runs = [["enable session-context (Claude)", ["--project", p, "--apply", "--only", "session-context"]]];
+  if (existsSync(join(p, ".codex"))) runs.push(["enable session-context (Codex)", ["--project", p, "--codex", "--apply", "--only", "session-context"]]);
+  for (const [label, args] of runs) {
+    const r = await spawnA(process.execPath, [script, ...args]);
+    const out = r.out.trim();
+    emit(`$ ${label}${out ? `\n${out}` : ""}`);
+    if (r.status !== 0) return lastLine(out) || `${label} failed`;
+  }
+  return null;
+}
+
+// Creates the absent CLAUDE.md / AGENTS.md; existing files are left alone.
+function createDocs(p, emit) {
+  const created = createMissingInstructions(p, { name: basename(p), version: libraryInfo(join(p, ".agent-system")).version });
+  emit(created.length ? `Створено: ${created.join(", ")}` : "CLAUDE.md та AGENTS.md уже є — не змінюються");
+  return created;
+}
+
+// Can the vendored copy fill the start-protocol blocks and enable the hook for these runtimes?
+function tooOldForDocs(p, runtimes) {
+  const has = (file, text) => { try { return readFileSync(join(p, ".agent-system", file), "utf8").includes(text); } catch { return false; } };
+  return !has("workflow/rules/start-protocol.md", "") || !has("adapters/codex/generate.mjs", "start-protocol") || !has("scripts/apply-hook-settings.mjs", "--only")
+    || (runtimes.join() === "claude" && !has("scripts/sync-agents.mjs", "syncRuleBlocks"));
+}
+
+// «Створити CLAUDE.md та AGENTS.md»: refresh a too old copy, create, add protocol markers, sync, enable the hook.
+async function docsFlow(job, p) {
+  const log = [];
+  const emit = (m) => { log.push(m); job.log.push(m); };
+  const last = DOCS_LABELS.length - 1;
+  const fail = (i, reason) => { st(job, i, "error", reason); skip(job, i + 1, last); emit(reason); job.results.push({ ok: false, path: p, log }); };
+  if (!hasInstall(p)) return fail(0, "not an installed project");
+  st(job, 0, "running");
+  const before = inspect(p);
+  if (before.dirtyGenerated) return fail(0, dirtyMessage(before.dirtyGenerated)); // sync would overwrite those edits
+  const refresh = before.status !== "ahead" && tooOldForDocs(p, before.runtimes);
+  const backup = snapshot(p, before.runtimes);
+  st(job, 0, "done");
+  let at = 1;
+  try {
+    if (refresh) {
+      st(job, 1, "running");
+      const vlog = [];
+      await vendorInto(p, { log: (m) => vlog.push(m) });
+      emit(`$ vendor-into\n${vlog.join("\n")}`);
+      st(job, 1, "done");
+    } else st(job, 1, "skipped", "не потрібно");
+    st(job, at = 2, "running");
+    const created = createDocs(p, emit);
+    addProtocolMarkers(p, { push: emit });
+    st(job, 2, "done", created.join(", ") || "файли вже є");
+    const scripts = join(p, ".agent-system", "scripts");
+    const targets = targetArgs(p);
+    const ok = await stepRun(job, at = 3, last, "sync-agents", join(scripts, "sync-agents.mjs"), ["--project", p, ...targets], emit)
+      && (!refresh || await stepRun(job, 3, last, "validate-config", join(scripts, "validate-config.mjs"), ["--project", p, ...targets], emit));
+    if (!ok) {
+      emit(backup.restore());
+      return job.results.push({ ok: false, path: p, log });
+    }
+  } catch (e) {
+    emit(backup.restore());
+    return fail(at, String(e.message || e));
+  }
+  backup.drop();
+  st(job, last, "running");
+  const error = await enableSessionHook(p, emit);
+  st(job, last, error ? "error" : "done", error || undefined);
+  job.results.push({ ok: !error, path: p, log });
+}
+
+// The optional last step of "install": only when something was created is there anything to sync or enable.
+async function installDocs(job, i, p) {
+  const res = job.results[0];
+  const emit = (m) => { res.log.push(m); job.log.push(m); };
+  st(job, i, "running");
+  let error = null, created = [];
+  try {
+    created = createDocs(p, emit);
+    if (created.length) {
+      const r = await spawnA(process.execPath, [join(p, ".agent-system", "scripts", "sync-agents.mjs"), "--project", p, ...targetArgs(p)]);
+      emit(`$ sync-agents\n${r.out.trim()}`);
+      error = r.status === 0 ? await enableSessionHook(p, emit) : lastLine(r.out) || "sync-agents failed";
+    }
+  } catch (e) { error = String(e.message || e); }
+  if (error) res.ok = false;
+  st(job, i, error ? "error" : "done", error || created.join(", ") || "файли вже є");
+}
+
+// A warning when p is a subfolder of a git repository, else null.
+function subfolderWarning(p) {
+  const r = git(p, "rev-parse", "--show-toplevel", "--show-prefix");
+  if (r.status !== 0) return null;
+  const [root, prefix] = r.stdout.split("\n");
+  return prefix ? `Увага: ${p} — підпапка репозиторію git (${norm(root)}). Codex чи Claude, відкриті в корені репозиторію, не побачать агентів: відкривайте саме цю папку.` : null;
 }
 
 async function newFlow(job, dir, { name, profile = "full", summary, roles = [] }) {
@@ -745,7 +841,7 @@ async function uninstallFlow(job, p, allowDirty) {
 
 const isStr = (v) => typeof v === "string" && v.trim() !== "";
 
-// kind: uninstall {path, allowDirty?} | upgrade {paths, force?} | install {path, profile?, roles?} | new {dir, name?, profile?, roles?, summary?} | roles {path, roles} | protocol {path} | commit {path}
+// kind: uninstall {path, allowDirty?} | upgrade {paths, force?} | docs {path} | install {path, profile?, roles?, createDocs?} | new {dir, name?, profile?, roles?, summary?} | roles {path, roles} | protocol {path} | commit {path}
 // Throws on invalid input. onDone (optional) runs once when the job has finished.
 export function startJob(kind, params = {}, { onDone } = {}) {
   const proj = (p) => basename(norm(p));
@@ -760,9 +856,16 @@ export function startJob(kind, params = {}, { onDone } = {}) {
   } else if (kind === "install") {
     if (!isStr(params.path)) throw new Error("path is required");
     const p = norm(params.path);
-    defs = VENDOR_LABELS.map((label) => ({ project: proj(p), label }));
+    const docs = params.createDocs === true;
+    defs = (docs ? [...VENDOR_LABELS, DOCS_STEP] : VENDOR_LABELS).map((label) => ({ project: proj(p), label }));
     const roles = checkRoles(params.roles);
-    run = (job) => vendorFlow(job, 0, p, { install: true, profile: params.profile, roles });
+    run = async (job) => {
+      const warning = existsSync(p) ? subfolderWarning(p) : null;
+      if (warning) { job.warning = warning; job.log.push(warning); }
+      const ok = await vendorFlow(job, 0, p, { install: true, profile: params.profile, roles });
+      if (warning) job.results[0].log.unshift(warning);
+      if (ok && docs) await installDocs(job, VENDOR_LABELS.length, p);
+    };
   } else if (kind === "new") {
     if (!isStr(params.dir)) throw new Error("dir is required");
     const d = norm(params.dir);
@@ -777,6 +880,11 @@ export function startJob(kind, params = {}, { onDone } = {}) {
     const autoCommit = loadSettings().autoCommit === "auto";
     defs = (autoCommit ? [...ROLES_LABELS, COMMIT_STEP] : ROLES_LABELS).map((label) => ({ project: proj(p), label }));
     run = (job) => rolesFlow(job, p, roles, autoCommit);
+  } else if (kind === "docs") {
+    if (!isStr(params.path)) throw new Error("path is required");
+    const p = norm(params.path);
+    defs = DOCS_LABELS.map((label) => ({ project: proj(p), label }));
+    run = (job) => docsFlow(job, p);
   } else if (kind === "protocol" || kind === "commit") {
     if (!isStr(params.path)) throw new Error("path is required");
     const p = norm(params.path);

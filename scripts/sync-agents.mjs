@@ -20,7 +20,7 @@ import { parseRoleIds, resolveRoles } from "./lib/roles.mjs";
 import * as claude from "../adapters/claude/generate.mjs";
 import { syncSkills } from "../adapters/claude/generate-skills.mjs";
 import { syncHooks } from "../adapters/claude/generate-hooks.mjs";
-import { syncCodex } from "../adapters/codex/generate.mjs";
+import { syncCodex, syncRuleBlocks } from "../adapters/codex/generate.mjs";
 import { syncCodexExtras } from "../adapters/codex/generate-extras.mjs";
 import { syncStamp } from "./lib/version.mjs";
 
@@ -115,8 +115,15 @@ for (const name of TARGETS) {
   }
 
   let r;
-  if (name === "claude") r = syncClaude({ agents, modelMap, skillFilter });
-  else {
+  if (name === "claude") {
+    r = syncClaude({ agents, modelMap, skillFilter });
+    // a Claude-only sync fills the CLAUDE.md / AGENTS.md rule blocks itself (a full sync does it with codex)
+    if (only === "claude") {
+      const rules = syncRuleBlocks({ check });
+      r.drift += rules.drift;
+      r.changes.push(...rules.changes);
+    }
+  } else {
     r = syncCodex({ check, agents, modelMap });
     const ex = syncCodexExtras({ check, skillFilter });
     r.drift += ex.drift;

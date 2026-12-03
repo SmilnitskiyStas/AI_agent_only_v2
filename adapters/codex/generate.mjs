@@ -151,8 +151,18 @@ export function syncCodex({ check, agents, modelMap }) {
     }
   }
 
-  // Rule blocks (workflow/rules/<id>.md) between <!-- <id>:start/end --> markers — opt-in per file, in AGENTS.md and CLAUDE.md
-  for (const [file, fileLabel] of [[agentsMd, "AGENTS.md"], [isProjectMode() ? pp("CLAUDE.md") : p("CLAUDE.md"), "CLAUDE.md"]]) {
+  const rules = syncRuleBlocks({ check });
+  drift += rules.drift;
+  changes.push(...rules.changes);
+
+  return { drift, changes, count: agents.length };
+}
+
+// Rule blocks (workflow/rules/<id>.md) between <!-- <id>:start/end --> markers — opt-in per file, in AGENTS.md and CLAUDE.md
+export function syncRuleBlocks({ check }) {
+  let drift = 0;
+  const changes = [];
+  for (const [file, fileLabel] of ["AGENTS.md", "CLAUDE.md"].map((f) => [isProjectMode() ? pp(f) : p(f), f])) {
     if (!existsSync(file)) continue;
     for (const id of ["model-budget", "start-protocol"]) {
       const cur = readFileSync(file, "utf8").replace(/\r\n/g, NL);
@@ -168,5 +178,5 @@ export function syncCodex({ check, agents, modelMap }) {
     }
   }
 
-  return { drift, changes, count: agents.length };
+  return { drift, changes };
 }

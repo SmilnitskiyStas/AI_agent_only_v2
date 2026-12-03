@@ -148,6 +148,7 @@
     <h2>Встановити оркестратор в існуючий проєкт</h2>
     <div class="grid"><div><label>Шлях до папки проєкту</label><input class="wide" id="addDir"></div></div>
     <div id="addRoles"></div>
+    <div class="opt"><input type="checkbox" id="addDocs" checked><div><label for="addDocs" style="margin:0;color:inherit;font-size:inherit">Створити CLAUDE.md та AGENTS.md, якщо їх немає</label></div></div>
     <div class="mut">Створює .agent-system, .claude, .codex. Нічого не комітить і не публікує.</div>
     <div class="bar"><button id="addGo">Встановити</button><button type="button" class="danger" data-close="addP">Закрити</button></div>
   </div>
@@ -450,8 +451,10 @@ function render() {
     const canEnable = installed && ([p.protocol?.claude, p.protocol?.codex].some((v) => v === "none" || v === "markers") || !p.sessionHook);
     const proto = canEnable ? el("button", { textContent: "Увімкнути протокол" }) : "";
     if (proto) proto.onclick = () => action(`Увімкнути протокол старту в ${p.name}? Додасть маркери в CLAUDE.md/AGENTS.md і хук session-context (нічого не комітить).`, "/api/protocol", { path: p.path });
+    const absent = installed ? [["CLAUDE.md", p.protocol?.claude], ["AGENTS.md", p.protocol?.codex]].filter(([, v]) => v === "absent").map(([f]) => f).join(" та ") : "";
     const menuItems = [
       installed && { text: "Ролі", run: () => openRoles(p) },
+      absent && { text: `Створити ${absent}`, run: () => action(`Створити ${absent} у ${p.name}?\n\nНаявні файли не перезаписуються (у них лише додаються маркери протоколу старту, якщо їх немає). Далі — синхронізація та хук session-context; застаріла копія бібліотеки в проєкті спершу оновиться. Нічого не комітить.`, "/api/docs", { path: p.path }) },
       { text: "Що нового", run: () => showNotes(p) },
       installed && { text: "Перевстановити файли оркестратора", run: () => action(`Перевстановити файли оркестратора в ${p.name}?\n\nПоточна бібліотека (v${S.library.version}) буде скопійована в проєкт, а агенти й навички згенеровані заново. Нічого не комітиться й не публікується, якщо в «Налаштуваннях» не ввімкнено автокоміт (autoCommit). Незакомічені зміни в згенерованих файлах зупинять дію.`, "/api/upgrade", { paths: [p.path], force: true }) },
       (p.dirtyGenerated || p.newGenerated) && { text: "Закомітити оновлення", run: () => action(`Закомітити змінені файли оркестратора (${(p.dirtyGenerated || 0) + (p.newGenerated || 0)}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…, .agents/skills), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path }) },
@@ -478,7 +481,7 @@ function sync() {
 }
 
 async function load() { S = await api("/api/state"); for (const p of [...selected]) if (!S.projects.some((x) => x.path === p)) selected.delete(p); render(); }
-const JOB_KIND = { "/api/upgrade": "upgrade", "/api/install": "install", "/api/new": "new", "/api/protocol": "protocol", "/api/commit-generated": "commit", "/api/roles": "roles", "/api/uninstall": "uninstall" };
+const JOB_KIND = { "/api/upgrade": "upgrade", "/api/install": "install", "/api/new": "new", "/api/protocol": "protocol", "/api/commit-generated": "commit", "/api/roles": "roles", "/api/uninstall": "uninstall", "/api/docs": "docs" };
 const ICON = { pending: "○", running: "◔", done: "✓", error: "✗", skipped: "–" };
 function renderJob(j) {
   const pct = Math.max(0, Math.min(100, Math.round(j.percent || 0)));
@@ -491,6 +494,7 @@ function renderJob(j) {
     $("jobHead").textContent = [c.project, c.label].filter(Boolean).join(": ") + (run && run.detail ? " — " + run.detail : "");
   } else if (j.status === "done") $("jobHead").textContent = "Готово";
   else $("jobHead").textContent = "Помилка" + (failed ? ": " + [failed.project, failed.label].filter(Boolean).join(": ") + (failed.detail ? " — " + failed.detail : "") : "");
+  if (j.warning) $("jobHead").append(el("div", { style: "color:var(--warn);word-break:normal" }, `⚠ ${j.warning}`));
   $("jobTitle").textContent = j.status === "running" ? "Виконується…" : j.status === "done" ? "Завершено" : "Завершено з помилкою";
   const box = $("jobSteps"), top = box.scrollTop; box.replaceChildren();
   let last; // undefined = no header yet
@@ -616,7 +620,7 @@ $("scanGo").onclick = async () => {
   box.append(el("pre", {}, r.found.map((f) => `${f.registered ? "✓ уже в списку" : "+ нове        "}  ${f.path}`).join("\n")));
   if (fresh.length) { const b = el("button", { textContent: `Додати знайдені (${fresh.length})` }); b.onclick = () => action("", "/api/register", { paths: fresh.map((f) => f.path) }).then(() => box.replaceChildren()); box.append(b); }
 };
-$("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), ...pickBody(addPick) });
+$("addGo").onclick = () => action(`Встановити оркестратор у ${$("addDir").value}?`, "/api/install", { path: $("addDir").value.trim(), createDocs: $("addDocs").checked, ...pickBody(addPick) });
 $("newGo").onclick = () => action(`Створити новий проєкт у ${$("newDir").value}?`, "/api/new", { dir: $("newDir").value.trim(), name: $("newName").value.trim() || undefined, ...pickBody(newPick) });
 // roles має пріоритет над profile; якщо /api/roles недоступний — лишається профіль full
 const pickBody = (pk) => { const r = pk && pk.get(); return r ? { roles: rosterOf(r) } : { profile: "full" }; };
