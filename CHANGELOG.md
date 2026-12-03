@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.15.1
 
 - Fix: Vast.ai — пошук пропозицій нестабільний, тому запит і запуск тепер повторюють його до 5 разів (раніше вільна пропозиція могла вважатися недоступною).
 - Fix: Vast.ai — перед знищенням інстансу зберігається його лог (`~/.agent-system/vast/logs/`); інстанс у стані `exited`/`stopped` сторож знищує не миттєво, а через 3 хвилини.
