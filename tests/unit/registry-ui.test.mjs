@@ -164,6 +164,53 @@ test("commitGenerated: a staged change of line endings only is cleared, not repo
   rmSync(base, { recursive: true, force: true });
 });
 
+test("commitGenerated takes the generated Codex skills and hooks, never the user's own files next to them", async () => {
+  const home = mkdtempSync(join(tmpdir(), "reg-home-x-"));
+  const base = mkdtempSync(join(tmpdir(), "reg-proj-x-"));
+  process.env.AGENT_SYSTEM_HOME = home;
+  const R = await import("../../scripts/lib/registry.mjs");
+  const proj = join(base, "p");
+  mkdirSync(proj);
+  const git = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", ...a], { cwd: proj, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  assert.ok(R.install(proj).ok);
+  git("add", "-A"); git("commit", "-q", "-m", "base");
+
+  const skills = git("ls-files", ".agents/skills").stdout.split("\n").filter(Boolean);
+  const hook = git("ls-files", ".codex/hooks").stdout.split("\n").find((f) => f.endsWith(".mjs"));
+  assert.ok(skills.length > 1 && hook, "install generates Codex skills and hooks");
+  const [fresh, changed] = skills;
+  git("rm", "-q", "--cached", fresh, hook); git("commit", "-q", "-m", "as if an update had just added them");
+  writeFileSync(join(proj, changed), readFileSync(join(proj, changed), "utf8") + "\nnew line\n");
+  mkdirSync(join(proj, ".agents/skills/mine"));
+  writeFileSync(join(proj, ".agents/skills/mine/SKILL.md"), "---\nname: mine\n---\nmy own\n");
+  writeFileSync(join(proj, ".agents/skills/notes.txt"), "my notes\n");
+  writeFileSync(join(proj, ".codex/hooks.json"), "{}\n");
+
+  const o = R.inspect(proj);
+  assert.equal(o.dirtyGenerated, 1);
+  assert.equal(o.newGenerated, 2);
+
+  // a refused commit stays a failure, also when it holds only new files
+  git("checkout", "-q", "--", changed);
+  mkdirSync(join(proj, ".git/hooks"), { recursive: true });
+  writeFileSync(join(proj, ".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  assert.equal(R.commitGenerated(proj).ok, false);
+  assert.equal((await R.commitGeneratedAsync(proj)).ok, false);
+  rmSync(join(proj, ".git/hooks/pre-commit"));
+  writeFileSync(join(proj, changed), readFileSync(join(proj, changed), "utf8") + "\nnew line\n");
+
+  const r = R.commitGenerated(proj);
+  assert.ok(r.ok, r.log.join("\n"));
+  const committed = git("show", "--name-only", "--format=", "HEAD").stdout.split("\n").filter(Boolean).sort();
+  assert.deepEqual(committed, [fresh, changed, hook].sort());
+  const left = git("status", "--porcelain", "--untracked-files=all").stdout;
+  for (const mine of [".agents/skills/mine/SKILL.md", ".agents/skills/notes.txt", ".codex/hooks.json"]) assert.ok(left.includes("?? " + mine), mine);
+  assert.equal(R.inspect(proj).newGenerated, 0);
+  rmSync(home, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true });
+});
+
 test("ui server calls onChange after a POST action (the tray refreshes its status from it)", async () => {
   const home = mkdtempSync(join(tmpdir(), "ui-home2-"));
   process.env.AGENT_SYSTEM_HOME = home;

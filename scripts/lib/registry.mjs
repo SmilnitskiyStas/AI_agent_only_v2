@@ -92,13 +92,34 @@ const ROLES_FILE = ".ai/agent-roles";
 // "" = unchanged, absent or ignored; else its porcelain line (untracked, modified or deleted).
 const rolesStatus = (p) => git(p, "status", "--porcelain", "--untracked-files=all", "--", ROLES_FILE).stdout || "";
 
+// Codex output that shares its folders with the user's own files (.agents/skills may hold their skills),
+// so it is picked file by file and stays out of GENERATED_PATHS, whose folders may be rolled back whole.
+const EXTRA_PATHS = [".agents/skills", ".codex/hooks", ".codex/hooks.available.json"];
+const GEN_MARK = "x-generated-from:"; // written into every generated Codex skill
+
+function codexExtras(p, runtimes) {
+  if (!runtimes.includes("codex")) return [];
+  const r = git(p, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", ...EXTRA_PATHS);
+  const generated = (file) => {
+    if (file === ".codex/hooks.available.json" || /^\.codex\/hooks\/.+\.mjs$/.test(file)) return true;
+    if (!/^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(file)) return false;
+    // a deleted skill is judged by what was committed
+    const text = existsSync(join(p, file)) ? readFileSync(join(p, file), "utf8") : git(p, "show", `HEAD:${file}`).stdout || "";
+    return text.includes(GEN_MARK);
+  };
+  return (r.stdout || "").split("\0").filter(Boolean).map((l) => ({ state: l.slice(0, 2), file: l.slice(3) })).filter((x) => generated(x.file));
+}
+
 // What commitGenerated(Async) commits. A deletion that is already staged cannot be `git add`ed again.
 function commitPaths(p, runtimes) {
   const paths = generatedPaths(runtimes).filter((g) => existsSync(join(p, g)));
+  const extras = codexExtras(p, runtimes);
   const s = rolesStatus(p);
-  if (!s) return { paths, addPaths: paths };
-  const all = [...paths, ROLES_FILE];
-  return { paths: all, addPaths: s.startsWith("D ") ? paths : all };
+  const roles = s ? [ROLES_FILE] : [];
+  return {
+    paths: [...paths, ...extras.map((x) => x.file), ...roles],
+    addPaths: [...paths, ...extras.filter((x) => x.state !== "D ").map((x) => x.file), ...(s.startsWith("D ") ? [] : roles)],
+  };
 }
 
 export function inspect(path, latest = libraryInfo().version) {
@@ -118,6 +139,9 @@ export function inspect(path, latest = libraryInfo().version) {
     const br = git(p, "symbolic-ref", "--short", "-q", "HEAD");
     o.branch = br.status === 0 ? br.stdout.trim() : "(detached)";
     o.dirtyGenerated = git(p, "status", "--porcelain", "--untracked-files=no", "--", ...generatedPaths(o.runtimes)).stdout.split("\n").filter(Boolean).length + (rolesStatus(p) ? 1 : 0);
+    const extras = codexExtras(p, o.runtimes);
+    o.dirtyGenerated += extras.filter((x) => x.state !== "??").length;
+    o.newGenerated = extras.length - extras.filter((x) => x.state !== "??").length;
     o.dirtyTotal = git(p, "status", "--porcelain").stdout.split("\n").filter(Boolean).length;
   }
   o.protocol = { claude: protocolState(join(p, "CLAUDE.md")), codex: protocolState(join(p, "AGENTS.md")) };
@@ -369,7 +393,7 @@ export function commitGenerated(path) {
   // from the last commit in line endings only. Then there is nothing to commit, only a stale index.
   if (r.status !== 0 && hasHead) {
     g("reset", "-q", "--", ...paths);
-    if (!git(p, "status", "--porcelain", "--untracked-files=no", "--", ...paths).stdout.trim()) return { ok: true, log: [...log, EOL_ONLY] };
+    if (!git(p, "status", "--porcelain", "--untracked-files=all", "--", ...paths).stdout.trim()) return { ok: true, log: [...log, EOL_ONLY] };
     g("add", "--", ...addPaths);
   }
   return { ok: r.status === 0, files: staged.length, log };
@@ -420,7 +444,7 @@ export async function commitGeneratedAsync(path) {
   const r = await g(...ident, "-c", "core.autocrlf=false", "commit", "-q", "-m", `chore: agent-system v${o.version}`, ...(hasHead ? ["--", ...paths] : []));
   if (r.status !== 0 && hasHead) { // see commitGenerated
     await g("reset", "-q", "--", ...paths);
-    if (!(await gitA(p, "status", "--porcelain", "--untracked-files=no", "--", ...paths)).stdout.trim()) return { ok: true, log: [...log, EOL_ONLY] };
+    if (!(await gitA(p, "status", "--porcelain", "--untracked-files=all", "--", ...paths)).stdout.trim()) return { ok: true, log: [...log, EOL_ONLY] };
     await g("add", "--", ...addPaths);
   }
   return { ok: r.status === 0, files: staged.length, log };

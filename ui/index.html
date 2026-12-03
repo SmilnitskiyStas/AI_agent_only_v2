@@ -365,6 +365,12 @@ $("rolesSave").onclick = async () => {
 // popover="auto": верхній шар (таблиця не обрізає), клік поза меню закриває, відкрите лише одне.
 function placeMenu(menu) {
   const r = menu.anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  const side = menu.anchor.closest("#side");
+  if (side) { // праворуч від бічного меню, щоб не накривати його кнопки
+    menu.style.top = Math.max(4, Math.min(r.top, innerHeight - h - 4)) + "px";
+    menu.style.left = Math.max(4, Math.min(side.getBoundingClientRect().right + 4, innerWidth - w - 4)) + "px";
+    return;
+  }
   menu.style.top = Math.max(4, r.bottom + 4 + h <= innerHeight ? r.bottom + 4 : r.top - 4 - h) + "px";
   menu.style.left = Math.max(4, Math.min(r.right - w, innerWidth - w - 4)) + "px";
 }
@@ -442,7 +448,7 @@ function render() {
       installed && { text: "Ролі", run: () => openRoles(p) },
       { text: "Що нового", run: () => showNotes(p) },
       installed && { text: "Перевстановити файли оркестратора", run: () => action(`Перевстановити файли оркестратора в ${p.name}?\n\nПоточна бібліотека (v${S.library.version}) буде скопійована в проєкт, а агенти й навички згенеровані заново. Нічого не комітиться й не публікується, якщо в «Налаштуваннях» не ввімкнено автокоміт (autoCommit). Незакомічені зміни в згенерованих файлах зупинять дію.`, "/api/upgrade", { paths: [p.path], force: true }) },
-      p.dirtyGenerated && { text: "Закомітити оновлення", run: () => action(`Закомітити змінені файли оркестратора (${p.dirtyGenerated}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path }) },
+      (p.dirtyGenerated || p.newGenerated) && { text: "Закомітити оновлення", run: () => action(`Закомітити змінені файли оркестратора (${(p.dirtyGenerated || 0) + (p.newGenerated || 0)}) у ${p.name}? Комітяться лише згенеровані файли (.agent-system, .claude/agents… .codex/agents…, .agents/skills), локально, без публікації. Якщо це ваші власні правки в цих файлах — не комітьте.`, "/api/commit-generated", { path: p.path }) },
       { text: "Прибрати", danger: true, run: () => action(`Прибрати ${p.name} зі списку? Файли проєкту не змінюються.`, "/api/forget", { path: p.path }) },
     ].filter(Boolean);
     const rs = installed ? rolesSummary(p) : "";
@@ -544,7 +550,7 @@ const [projBtn, projMenu] = actionsMenu("projMenu", "проєктів", [
   { text: "Знайти проєкти", run: () => showPanel("scanP") },
   { text: "Встановити в проєкт", run: () => showPanel("addP") },
   { text: "Новий проєкт", run: () => showPanel("newP") },
-], 0, "Проєкти ▾");
+], 0, "Проєкти ▸");
 projBtn.setAttribute("aria-label", "Проєкти: знайти, встановити, створити");
 $("side").prepend(projBtn); $("side").append(projMenu);
 const agentBtn = el("button", { type: "button", textContent: "Додати агента" });
