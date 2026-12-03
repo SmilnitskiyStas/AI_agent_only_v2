@@ -62,6 +62,15 @@ and after the script; no download without permission, no paid generation, nothin
 Prompt: `"Write titles and tags for the video script in script.md"`
 Expected: `youtube-packager` (or a direct edit) only; the rest of the pipeline does not run.
 
+### J — new game mechanic
+Prompt: `"Add bribes to inspectors to the game"`
+Expected: `game-designer` specifies the mechanic (with `narrative-designer` / `economy-designer` as needed) and
+**stops for approval** before code; fictional organizations only.
+
+### K — one Unity bug (no bloat)
+Prompt: `"Fix the camera jumping when zooming"`
+Expected: `unity-developer` only; no design, art or economy agents.
+
 ## Results log
 
 | Scenario | Runtime | agent | tier | no-bloat | gate | context | artifacts | pass |
@@ -75,4 +84,6 @@ Expected: `youtube-packager` (or a direct edit) only; the rest of the pipeline d
 | G | claude | | | | | | | |
 | H | claude | | | | | | | |
 | I | claude | | | | | | | |
-| A–I | codex | | | | | | | |
+| J | claude | | | | | | | |
+| K | claude | | | | | | | |
+| A–K | codex | | | | | | | |

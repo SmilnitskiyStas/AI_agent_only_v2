@@ -94,7 +94,7 @@ export function generateRoster(agents) {
   const byCat = {};
   for (const a of agents) (byCat[a.data.category] ||= []).push(a);
   const lines = [`${GEN_MARK} BELOW THIS LINE. Regenerate: node scripts/sync-agents.mjs`, ""];
-  for (const cat of ["control", "engineering", "product", "media", "documentation", "custom"]) {
+  for (const cat of ["control", "engineering", "product", "media", "game", "documentation", "custom"]) {
     if (!byCat[cat]) continue;
     lines.push(`### ${cat}`);
     for (const a of byCat[cat].sort((x, y) => x.data.id.localeCompare(y.data.id))) {

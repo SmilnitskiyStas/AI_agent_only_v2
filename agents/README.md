@@ -16,6 +16,7 @@ Never edit the generated files.
 | `engineering/` | frontend-developer, backend-developer, fullstack-developer, database-engineer, mobile-developer, devops-engineer, qa-engineer, security-reviewer, gpu-operator |
 | `product/` | product-designer, ui-ux-designer, accessibility-specialist, seo-specialist, cro-specialist, copywriter |
 | `media/` | youtube-analyst, video-scriptwriter, storyboard-artist, voice-director, video-editor, youtube-packager, photo-art-director, media-prompt-engineer |
+| `game/` | game-producer, game-designer, economy-designer, narrative-designer, world-designer, simulation-engineer, unity-developer, game-ui-developer, technical-artist, game-qa-engineer |
 | `documentation/` | documentation-writer |
 
 *(control-plane agents task-intake / requirements-analyst / project-researcher /

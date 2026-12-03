@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Нова роль «Розробка ігор» (`gamedev`): 10 агентів у категорії `game` (продюсер, гейм-дизайнер, економіст, сценарист подій, дизайнер карти, інженер симуляції, Unity-розробник, UI, технічний художник, QA) та 15 skills у `skills/gamedev/` і `skills/unity/`.
+
 ## 2.16.2
 
 - Fix: «Закомітити оновлення» тепер комітить і згенеровані Codex-скіли та хуки (`.agents/skills/`, `.codex/hooks/`, `hooks.available.json`). Власні файли в цих папках і `.codex/hooks.json` не чіпаються.

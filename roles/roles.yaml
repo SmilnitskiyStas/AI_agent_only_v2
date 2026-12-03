@@ -65,6 +65,22 @@ roles:
       - photo-art-director
       - media-prompt-engineer
       - copywriter
+  gamedev:
+    title: "Розробка ігор"
+    description: "Команда для гри на Unity: продюсер, гейм-дизайн, економіка, події, карта, симуляція, код, інтерфейс, арт і тестування."
+    agents:
+      - game-producer
+      - game-designer
+      - economy-designer
+      - narrative-designer
+      - world-designer
+      - simulation-engineer
+      - unity-developer
+      - game-ui-developer
+      - technical-artist
+      - game-qa-engineer
+      - project-architect
+      - media-prompt-engineer
   vast:
     title: "Vast.ai (GPU)"
     description: "Оренда GPU на Vast.ai для генерації зображень: запит на запуск, контроль витрат і знищення інстансів."
@@ -87,6 +103,9 @@ presets:
   media:
     title: "Відео та фото"
     roles: [media]
+  gamedev:
+    title: "Розробка ігор"
+    roles: [gamedev]
   all:
     title: "Усі ролі"
     roles: [all]

@@ -22,8 +22,8 @@ Codex CLI (і в майбутніх runtime) без переписування �
 ## Структура
 
 ```
-agents/            SOURCE OF TRUTH — 32 ролі (control/ engineering/ product/ media/ documentation/)
-skills/            SOURCE — 91 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
+agents/            SOURCE OF TRUTH — 42 ролі (control/ engineering/ product/ media/ game/ documentation/)
+skills/            SOURCE — 106 skills (<domain>/<slug>/SKILL.md); shared/ + stacks/ + mobile/
 workflow/          vendor-neutral правила: model routing, task lifecycle, DAG, context,
                    handoff, artifacts, interaction gate, review, escalation, human gates
 schemas/           JSON Schema для agent / task / handoff / artifact / context-package / review / hook
