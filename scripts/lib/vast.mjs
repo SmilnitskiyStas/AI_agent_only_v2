@@ -114,14 +114,24 @@ async function findOffer(disk, pick, attempts = 5) {
   return null;
 }
 
+// An instance that destroyed itself leaves its request "launched". Only past the deadline: a new
+// instance can be missing from a listing. `gone` keeps the watchdog looking in case the listing was wrong.
+function markGone(instances) {
+  for (const r of listRequests()) {
+    if (r.status === "launched" && r.deadline <= now() && !instances.some((i) => i.label === r.label)) saveRequest({ ...r, status: "destroyed", gone: true });
+  }
+}
+
 export async function listInstances() {
   const r = await vastJson(["show", "instances"]);
   const list = Array.isArray(r) ? r : r.instances;
   if (!Array.isArray(list)) throw new Error("vastai show instances: неочікувана відповідь");
-  return list.map((i) => {
+  const instances = list.map((i) => {
     const m = LABEL.exec(i.label || "");
     return { id: i.id, label: i.label || "", ours: !!m, deadline: m ? Number(m[1]) : null, status: i.actual_status || null, gpu: i.gpu_name || null, pricePerHour: i.dph_total ?? null };
   });
+  markGone(instances);
+  return instances;
 }
 
 export async function sshUrl(id) {
@@ -259,13 +269,14 @@ export const sweep = (at = now()) => destroyWhere((i) => {
   return at - downSince.get(i.id) >= DOWN_GRACE;
 });
 // Anything for the watchdog to look after? Avoids network calls when nothing was ever launched.
-export const hasLiveRequests = () => listRequests().some((r) => ["launching", "launched", "failed"].includes(r.status) && r.deadline > now() - 24 * 3600);
+export const hasLiveRequests = () => listRequests().some((r) => (r.gone || ["launching", "launched", "failed"].includes(r.status)) && r.deadline > now() - 24 * 3600);
 
 export async function status() {
   const cli = findCli();
-  const s = { cli: !!cli, version: null, wantedVersion: VASTAI_VERSION, keyPresent: keyPresent(), settings: loadSettings(), instances: null, error: null, requests: listRequests().slice(0, 20) };
-  if (!cli) return s;
+  const s = { cli: !!cli, version: null, wantedVersion: VASTAI_VERSION, keyPresent: keyPresent(), settings: loadSettings(), instances: null, error: null, requests: [] };
+  const done = () => ({ ...s, requests: listRequests().slice(0, 20) }); // read after the listing updates them
+  if (!cli) return done();
   try { s.version = (await vast(["--version"])).trim(); } catch { /* shown as unknown */ }
   if (s.keyPresent) try { s.instances = await listInstances(); } catch (e) { s.error = e.message; }
-  return s;
+  return done();
 }

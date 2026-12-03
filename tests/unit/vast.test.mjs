@@ -126,6 +126,19 @@ test("an unreadable create answer is reconciled by label, not lost", async () =>
   assert.equal(done.instanceId, 900);
 });
 
+test("a request whose instance destroyed itself is shown as destroyed", async () => {
+  reset();
+  const r = await request();
+  await V.approveRequest(r.id);
+  const file = join(tmp, "home", "vast", "requests", `${r.id}.json`);
+  const shown = async () => { await V.listInstances(); return V.listRequests().find((x) => x.id === r.id).status; };
+  reset({ instances: [] });
+  assert.equal(await shown(), "launched"); // before the deadline an empty listing proves nothing
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), deadline: Math.floor(Date.now() / 1000) - 1 }));
+  assert.equal(await shown(), "destroyed");
+  assert.equal(V.hasLiveRequests(), true); // the watchdog still looks
+});
+
 test("only our instances are destroyed; the sweep takes expired and stopped ones", async () => {
   const future = Math.floor(Date.now() / 1000) + 600;
   reset({ instances: [
