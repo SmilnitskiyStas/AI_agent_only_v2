@@ -38,6 +38,7 @@ tools: [read, search, edit, shell, web]
 skills:
   - video/analyze-youtube-channel
   - video/analyze-video
+  - video/plan-video-ideas
 preload_skills: []
 runtime_hints:
   max_turns: 40

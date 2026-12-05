@@ -44,6 +44,7 @@ skills:
   - video/design-story
   - video/engineer-hook-and-cta
   - video/produce-video
+  - video/plan-video-ideas
 preload_skills: []
 runtime_hints:
   max_turns: 30

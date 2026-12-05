@@ -38,6 +38,7 @@ Default: standard (allowed: cheap, standard). Escalation/downgrade: workflow/mod
 Apply these skills when relevant:
 - `analyze-youtube-channel` — Analyze a YouTube channel's format, topics, hooks and packaging from public metadata. Use before planning videos modelled on a reference channel.
 - `analyze-video` — Break down one video - hook, structure, pacing, dialogue and visuals - from its transcript and sampled frames. Use when studying a reference or reviewing our own cut.
+- `plan-video-ideas` — Build a ranked backlog of next-video ideas with a short script outline for each. Use when asked what to film next or for new video ideas.
 
 ## Handoff
 May hand off to: video-scriptwriter, youtube-packager, project-manager. A blocker always goes through project-manager.
