@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.17.0
 
 - Skill `video/plan-video-ideas` (video-scriptwriter, youtube-analyst): ranked backlog of next-video ideas with a script outline for each.
 - Нова дія «Створити CLAUDE.md та AGENTS.md» (меню «Дії») і прапорець «Створити CLAUDE.md та AGENTS.md, якщо їх немає» під час встановлення в проєкт: створюються лише відсутні файли зі спільного з новим проєктом шаблону (з розділом «Економія лімітів»). Встановлення в підпапку репозиторію git тепер попереджає; синхронізація лише для Claude теж заповнює блоки в `CLAUDE.md`/`AGENTS.md`.
