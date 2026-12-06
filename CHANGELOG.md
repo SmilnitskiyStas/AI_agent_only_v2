@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Start protocol: agents read `.ai/lessons.md` and append a one-line lesson (symptom → rule) after a mistake the user points out or a failed command, so the same error is not repeated. Template `CLAUDE.md`/`AGENTS.md` mentions it.
+
 ## 2.17.0
 
 - Skill `video/plan-video-ideas` (video-scriptwriter, youtube-analyst): ranked backlog of next-video ideas with a script outline for each.

@@ -28,6 +28,7 @@ ${PROTOCOL}
   лише після конкретної невдачі і на один рівень за раз (\`.agent-system/workflow/rules/model-budget.md\`).
 - Для доменних задач використовуй іменованих агентів з \`.claude/agents/\` (Codex: \`.codex/agents/\`).
 - Контекст між сесіями: \`.ai/memory/activeContext.md\` (memory bank).
+- Уроки з помилок: \`.ai/lessons.md\` — читай на старті; після помилки, яку вказав користувач або яка зламала команду, допиши рядок «симптом → правило».
 - Не змінюй \`.agent-system/\` вручну: проєктні розширення живуть у \`.ai/agents\`, \`.ai/skills\`, \`.ai/agent-overlay.yaml\`.
 
 ${LIMITS}
