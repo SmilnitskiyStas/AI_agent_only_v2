@@ -8,6 +8,11 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Start protocol: roster agent first, no catch-all `general-purpose`/`claude` agents for work a role covers.
+- The app turns on the `agent-run-log` hook on install, update, role change and «Увімкнути протокол»; worktree sessions log into the main checkout.
+
 ## 2.18.0
 
 - Start protocol: agents read `.ai/lessons.md` and append a one-line lesson (symptom → rule) after a mistake the user points out or a failed command, so the same error is not repeated. Template `CLAUDE.md`/`AGENTS.md` mentions it.

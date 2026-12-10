@@ -73,7 +73,7 @@ step("validating config");
 node(join(dir, ".agent-system/scripts/validate-config.mjs"), "--project", dir);
 node(join(dir, ".agent-system/hooks/scripts/lib/memory-bank.mjs"), "init", "--cwd", dir);
 const applyHooks = join(dir, ".agent-system/scripts/apply-hook-settings.mjs");
-node(applyHooks, "--project", dir, "--apply", "--only", "session-context");
+node(applyHooks, "--project", dir, "--apply", "--only", "session-context,agent-run-log");
 node(applyHooks, "--project", dir, "--codex", "--apply", "--only", "session-context");
 
 if (flag("no-commit")) {

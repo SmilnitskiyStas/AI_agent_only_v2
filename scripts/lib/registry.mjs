@@ -121,10 +121,33 @@ function commitPaths(p, runtimes) {
   const extras = codexExtras(p, runtimes);
   const s = rolesStatus(p);
   const roles = s ? [ROLES_FILE] : [];
+  const settings = runtimes.includes("claude") && onlyOurHooksChanged(p) ? [SETTINGS_FILE] : [];
   return {
-    paths: [...paths, ...extras.map((x) => x.file), ...roles],
-    addPaths: [...paths, ...extras.filter((x) => x.state !== "D ").map((x) => x.file), ...(s.startsWith("D ") ? [] : roles)],
+    paths: [...paths, ...extras.map((x) => x.file), ...roles, ...settings],
+    addPaths: [...paths, ...extras.filter((x) => x.state !== "D ").map((x) => x.file), ...(s.startsWith("D ") ? [] : roles), ...settings],
   };
+}
+
+// .claude/settings.json is the user's file: it goes into our commit only when nothing but the hooks this app wires differs from HEAD.
+const SETTINGS_FILE = ".claude/settings.json";
+const OUR_HOOK = /\.claude\/hooks\/(session-context|agent-run-log)\.mjs/;
+function withoutOurHooks(text) {
+  const o = JSON.parse(text);
+  for (const [event, entries] of Object.entries(o.hooks || {})) {
+    o.hooks[event] = entries.filter((e) => !(e.hooks || []).every((h) => OUR_HOOK.test(h.command || "")));
+    if (!o.hooks[event].length) delete o.hooks[event];
+  }
+  if (o.hooks && !Object.keys(o.hooks).length) delete o.hooks;
+  if (o.worktree) delete o.worktree.baseRef;
+  if (o.worktree && !Object.keys(o.worktree).length) delete o.worktree;
+  return JSON.stringify(o);
+}
+function onlyOurHooksChanged(p) {
+  if (!(git(p, "status", "--porcelain", "--untracked-files=all", "--", SETTINGS_FILE).stdout || "").trim()) return false;
+  try {
+    const head = git(p, "show", `HEAD:./${SETTINGS_FILE}`);
+    return withoutOurHooks(head.status === 0 ? head.stdout : "{}") === withoutOurHooks(readFileSync(join(p, SETTINGS_FILE), "utf8"));
+  } catch { return false; }
 }
 
 export function inspect(path, latest = libraryInfo().version) {
@@ -311,7 +334,7 @@ export function enableStartProtocol(path) {
   addProtocolMarkers(p, log);
   const s = join(p, ".agent-system", "scripts");
   let ok = run("sync-agents", join(s, "sync-agents.mjs"), ["--project", p, ...targetArgs(p)], log);
-  ok = ok && run("enable session-context (Claude)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--apply", "--only", "session-context"], log);
+  ok = ok && run("enable hooks (Claude)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--apply", "--only", "session-context,agent-run-log"], log);
   if (existsSync(join(p, ".codex"))) ok = ok && run("enable session-context (Codex)", join(s, "apply-hook-settings.mjs"), ["--project", p, "--codex", "--apply", "--only", "session-context"], log);
   return { ok, log };
 }
@@ -574,6 +597,7 @@ async function vendorFlow(job, base, p, { install = false, profile, roles = [], 
   const sync = join(p, ".agent-system", "scripts");
   let ok = await stepRun(job, base + 3, last, "sync-agents", join(sync, "sync-agents.mjs"), ["--project", p, ...(install ? rosterArgs(roles, profile) : targetArgs(p))], emit);
   ok = ok && await stepRun(job, base + 4, last, "validate-config", join(sync, "validate-config.mjs"), ["--project", p, ...targetArgs(p)], emit);
+  if (ok) await enableRunLog(p, emit);
   if (install) {
     if (ok) register(p);
     return finish({ ok });
@@ -621,7 +645,7 @@ async function protocolFlow(job, p) {
 // Enables the session-context hook; returns an error line, or null.
 async function enableSessionHook(p, emit) {
   const script = join(p, ".agent-system", "scripts", "apply-hook-settings.mjs");
-  const runs = [["enable session-context (Claude)", ["--project", p, "--apply", "--only", "session-context"]]];
+  const runs = [["enable hooks (Claude)", ["--project", p, "--apply", "--only", "session-context,agent-run-log"]]];
   if (existsSync(join(p, ".codex"))) runs.push(["enable session-context (Codex)", ["--project", p, "--codex", "--apply", "--only", "session-context"]]);
   for (const [label, args] of runs) {
     const r = await spawnA(process.execPath, [script, ...args]);
@@ -630,6 +654,14 @@ async function enableSessionHook(p, emit) {
     if (r.status !== 0) return lastLine(out) || `${label} failed`;
   }
   return null;
+}
+
+// Turns on the agent run log (.ai/logs/agent-runs.jsonl) in a Claude project; a failure is reported but never fails the job.
+async function enableRunLog(p, emit) {
+  if (!existsSync(join(p, ".claude", "agent-system.json"))) return;
+  const r = await spawnA(process.execPath, [join(p, ".agent-system", "scripts", "apply-hook-settings.mjs"), "--project", p, "--apply", "--only", "agent-run-log"]);
+  const out = r.out.trim();
+  emit(`$ enable agent-run-log${out ? `\n${out}` : ""}`);
 }
 
 // Creates the absent CLAUDE.md / AGENTS.md; existing files are left alone.
@@ -789,6 +821,7 @@ async function rolesFlow(job, p, roles, autoCommit) {
     return rollback(at, String(e.message || e));
   }
   backup.drop();
+  await enableRunLog(p, emit);
   let committed = false;
   if (autoCommit) {
     if (inspect(p).git) {

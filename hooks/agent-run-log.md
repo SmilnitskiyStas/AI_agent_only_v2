@@ -30,6 +30,8 @@ id, otherwise output tokens are under-counted by orders of magnitude.
 
 Read it with `node scripts/report-agent-usage.mjs --runs`.
 
+A session running in `.claude/worktrees/<name>` writes to the main checkout's log, and the hook keeps the file out of git with `.ai/logs/.gitignore`. The desktop app turns this hook on when it installs, updates or re-roles a Claude project.
+
 ## Config (`.ai/hooks.config.yaml`)
 
 `agent_run_log: off` disables logging. Default on.

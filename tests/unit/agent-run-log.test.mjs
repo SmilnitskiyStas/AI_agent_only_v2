@@ -90,3 +90,16 @@ test("report-agent-runs aggregates per agent and honors --agent / --json", () =>
   assert.equal(run("--since", "junk").status === 0, false);
   rmSync(d, { recursive: true, force: true });
 });
+
+test("agent-run-log from a worktree writes to the main checkout and keeps the log out of git", () => {
+  const root = mkdtempSync(join(tmpdir(), "arl-wt-"));
+  const wt = join(root, ".claude", "worktrees", "w1");
+  mkdirSync(wt, { recursive: true });
+  const transcript = join(root, "t.jsonl");
+  writeFileSync(transcript, JSON.stringify({ type: "assistant", message: { id: "m1", model: "x", usage: { input_tokens: 1, output_tokens: 2 }, content: [] } }) + "\n");
+  const r = spawnSync(process.execPath, [join(ROOT, "hooks/scripts/agent-run-log.mjs")], { input: JSON.stringify({ cwd: wt, agent_type: "qa-engineer", agent_transcript_path: transcript }), encoding: "utf8" });
+  assert.equal(r.status, 0);
+  assert.ok(existsSync(join(root, ".ai", "logs", "agent-runs.jsonl")));
+  assert.ok(!existsSync(join(wt, ".ai")));
+  assert.match(readFileSync(join(root, ".ai", "logs", ".gitignore"), "utf8"), /agent-runs\.jsonl/);
+});

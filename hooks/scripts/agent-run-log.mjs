@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SubagentStop hook. See ../agent-run-log.md. Never blocks, never throws.
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readHookInput, loadHooksConfig, allow } from "./lib/hook-io.mjs";
 import { summarizeTranscript } from "./lib/transcript-usage.mjs";
@@ -24,8 +24,11 @@ try {
     ...usage,
     final_message_chars: (input.last_assistant_message || "").length,
   };
-  const dir = join(cwd, ".ai", "logs");
+  // a session in .claude/worktrees/<name> logs into the main checkout: the worktree is deleted later
+  const dir = join(cwd.split(/[\\/]\.claude[\\/]worktrees[\\/]/)[0], ".ai", "logs");
   mkdirSync(dir, { recursive: true });
+  // local data stays out of git without touching the project's own .gitignore
+  if (!existsSync(join(dir, ".gitignore"))) writeFileSync(join(dir, ".gitignore"), "agent-runs.jsonl\n.gitignore\n");
   appendFileSync(join(dir, "agent-runs.jsonl"), JSON.stringify(record) + "\n");
 } catch {
   // analytics must never get in the way of the work

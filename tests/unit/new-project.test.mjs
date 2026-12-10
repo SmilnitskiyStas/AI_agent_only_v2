@@ -10,7 +10,7 @@ const SCRIPT = join(ROOT, "scripts/new-project.mjs");
 const node = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: "utf8" });
 const git = (cwd, ...a) => spawnSync("git", a, { cwd, encoding: "utf8" }).stdout.trim();
 
-test("new-project: creates a committed project with the orchestrator, start-protocol blocks and only the session-context hook", () => {
+test("new-project: creates a committed project with the orchestrator, start-protocol blocks and only the session-context and agent-run-log hooks", () => {
   const base = mkdtempSync(join(tmpdir(), "np-"));
   const d = join(base, "demo");
   const r = node(d, "--profile", "backend-service", "--name", "Demo App", "--summary", "Тестовий продукт.");
@@ -25,7 +25,7 @@ test("new-project: creates a committed project with the orchestrator, start-prot
   assert.ok(existsSync(join(d, ".claude/agents/backend-developer.md")) && existsSync(join(d, ".codex/agents/backend-developer.toml")));
   assert.ok(existsSync(join(d, ".ai/memory/activeContext.md")));
   const settings = readFileSync(join(d, ".claude/settings.json"), "utf8");
-  assert.ok(settings.includes("session-context") && !settings.includes("agent-run-log"), "only session-context is enabled");
+  assert.ok(settings.includes("session-context") && settings.includes("agent-run-log") && !settings.includes("dependency-gate"), "only session-context and the run log are enabled");
   assert.ok(readFileSync(join(d, ".codex/hooks.json"), "utf8").includes("session-context"));
   assert.ok(agentsMd.includes("## Rule: start protocol") && readFileSync(join(d, "CLAUDE.md"), "utf8").includes("## Rule: start protocol"), "start protocol synced into both files");
   assert.equal(git(d, "rev-parse", "--abbrev-ref", "HEAD"), "main");
