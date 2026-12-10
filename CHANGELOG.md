@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.19.0
 
 - Start protocol: roster agent first, no catch-all `general-purpose`/`claude` agents for work a role covers.
 - The app turns on the `agent-run-log` hook on install, update, role change and «Увімкнути протокол»; worktree sessions log into the main checkout.
