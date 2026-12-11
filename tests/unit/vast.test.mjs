@@ -33,6 +33,7 @@ process.env.AGENT_SYSTEM_HOME = join(tmp, "home");
 process.env.AGENT_SYSTEM_VASTAI = fake;
 const V = await import("../../modules/vast/lib/vast.mjs");
 const R = await import("../../modules/vast/lib/render.mjs");
+const O = await import("../../modules/vast/lib/ollama.mjs");
 
 // fake ssh/scp: ssh succeeds unless FAKE_FAIL matches the command; a download writes the asked frames
 const sshLog = join(tmp, "ssh.log");
@@ -40,9 +41,10 @@ const fakeSsh = join(tmp, "ssh.mjs");
 writeFileSync(fakeSsh, `
 import { appendFileSync } from "node:fs";
 const cmd = process.argv.at(-1);
-appendFileSync(${JSON.stringify(sshLog)}, cmd + "\\n");
+appendFileSync(${JSON.stringify(sshLog)}, (process.argv.includes("-L") ? process.argv.slice(2).join(" ") : cmd) + "\\n");
 if (process.env.FAKE_FAIL && cmd.includes(process.env.FAKE_FAIL)) { console.error("remote error"); process.exit(1); }
 if (cmd.includes("blender -b")) console.log("agsys: rendering with OPTIX");
+if (cmd.includes("setup.sh")) console.log("agsys: ollama ps: 100% GPU");
 `);
 const fakeScp = join(tmp, "scp.mjs");
 writeFileSync(fakeScp, `
@@ -210,7 +212,7 @@ test("long renders come back in chunks; resume renders only what is missing", as
 });
 
 test("the scripts run on the instance are valid bash", (t) => {
-  for (const script of [V.selfDestructScript(123), R.setupScript()]) {
+  for (const script of [V.selfDestructScript(123), R.setupScript(), O.setupScript("hf.co/owner/repo:Q4_K_M")]) {
     const r = spawnSync("bash", ["-n"], { input: script, encoding: "utf8" });
     if (r.error) return t.skip("bash is not available");
     assert.equal(r.status, 0, r.stderr);
@@ -223,4 +225,51 @@ test("input that could reach the command line is validated", async () => {
   await assert.rejects(V.createRequest({ offer: 5, image: "--onstart-cmd" }), /image/);
   assert.throws(() => V.saveSettings({ maxMinutes: 100000 }), /maxMinutes/);
   assert.throws(() => V.selfDestructScript("1; rm -rf /"), /deadline/);
+});
+
+test("ollama-up sets up the model, opens a tunnel and leaves the instance running", async () => {
+  reset({ instances: ours() });
+  writeFileSync(sshLog, "");
+  const r = await O.ollamaUp({ instance: 900, model: "hf.co/owner/repo:Q4_K_M", connectMinutes: 0, retrySeconds: 0 });
+  assert.equal(r.processor, "100% GPU");
+  assert.equal(r.endpoint, "http://127.0.0.1:11435");
+  assert.equal(destroyedCalls(), 0);
+  for (let i = 0; i < 50 && !/11435:127\.0\.0\.1:11434/.test(readFileSync(sshLog, "utf8")); i++) await new Promise((ok) => setTimeout(ok, 100)); // the tunnel process is detached
+  assert.match(readFileSync(sshLog, "utf8"), /127\.0\.0\.1:11435:127\.0\.0\.1:11434/);
+  O.closeTunnel();
+});
+
+test("a failed ollama-up destroys the instance; a bad model touches nothing", async () => {
+  reset({ instances: ours() });
+  process.env.FAKE_FAIL = "setup.sh";
+  try { await assert.rejects(O.ollamaUp({ instance: 900, connectMinutes: 0, retrySeconds: 0 }), /знищено/); } finally { delete process.env.FAKE_FAIL; }
+  assert.equal(destroyedCalls(), 1);
+  reset({ instances: ours() });
+  await assert.rejects(O.ollamaUp({ instance: 900, model: "x; rm -rf /" }), /model/);
+  assert.equal(destroyedCalls(), 0);
+});
+
+test("ollama-down destroys the named instance; --min-vram only raises the search minimum", async () => {
+  reset({ instances: ours() });
+  const r = await O.ollamaDown({ instance: 900 });
+  assert.deepEqual(r.destroyed, [900]);
+  reset({ offers: [offer, { ...offer, id: 6, gpu_name: "RTX 4090", gpu_ram: 24576 }] });
+  const offers = await V.searchOffers({ minGpuRamGb: 24 });
+  assert.match(read().calls.at(-1).join(" "), /gpu_ram>=24 /);
+  assert.ok(offers.length >= 1);
+});
+
+test("offers can be filtered by traffic price and download speed; unknown values are dropped", async () => {
+  V.saveSettings({ maxPricePerHour: 0.2 });
+  reset({ offers: [
+    { ...offer, id: 1, inet_down: 900, inet_down_cost: 0.003 },
+    { ...offer, id: 2, inet_down: 900, inet_down_cost: 0.05 },
+    { ...offer, id: 3, inet_down: 100, inet_down_cost: 0.003 },
+    { ...offer, id: 4 },
+  ] });
+  assert.equal((await V.searchOffers()).length, 4);
+  const ids = async (o) => (await V.searchOffers(o)).map((x) => x.id);
+  assert.deepEqual(await ids({ maxTrafficCostPerGb: 0.01 }), [1, 3]);
+  assert.deepEqual(await ids({ minDownMbps: 500 }), [1, 2]);
+  assert.deepEqual(await ids({ maxTrafficCostPerGb: 0.01, minDownMbps: 500 }), [1]);
 });
