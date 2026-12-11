@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- Vast.ai: `ollama-up` / `ollama-down` run an Ollama model (default `qwen3.8:27b`, or a public `hf.co/<owner>/<repo>:<quant>` GGUF) on an approved instance and open an SSH tunnel to `127.0.0.1:11435`; `offers --min-vram`, `--max-traffic-cost` ($/GB) and `--min-down` (Mbps) filter one search; offers show `downMbps` and `trafficCostPerGb`. Panel block «Ollama на GPU». Verified with a paid run on 2026-12-11: RTX 3090, setup 225 s, 53 tokens/s warm.
+
 ## 2.19.0
 
 - Start protocol: roster agent first, no catch-all `general-purpose`/`claude` agents for work a role covers.

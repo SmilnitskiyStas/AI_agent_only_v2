@@ -94,15 +94,21 @@ function priceLimit() {
   return s;
 }
 
-const offerView = (o) => ({ id: o.id, machineId: o.machine_id ?? null, gpu: o.gpu_name, gpuRamGb: Math.round((o.gpu_ram || 0) / 1024), pricePerHour: o.dph_total, location: o.geolocation || null });
+const offerView = (o) => ({ id: o.id, machineId: o.machine_id ?? null, gpu: o.gpu_name, gpuRamGb: Math.round((o.gpu_ram || 0) / 1024), pricePerHour: o.dph_total, location: o.geolocation || null, downMbps: o.inet_down == null ? null : Math.round(o.inet_down), trafficCostPerGb: o.inet_down_cost ?? null });
 
 // Cheapest first. There is no working query filter by offer id, so callers find an offer in this list.
-export async function searchOffers({ disk = 20 } = {}) {
+// `minGpuRamGb` raises (never lowers) the user's minimum for this search; the price limit is not touched.
+// `maxTrafficCostPerGb` / `minDownMbps` drop hosts with expensive or slow downloads (a model is ~18 GB); an offer
+// that does not report the value is dropped too, since its cost is unknown.
+export async function searchOffers({ disk = 20, minGpuRamGb = 0, maxTrafficCostPerGb = null, minDownMbps = null } = {}) {
   const s = priceLimit();
-  const query = `num_gpus=1 verified=True rentable=True reliability>0.98 gpu_ram>=${s.minGpuRamGb} dph_total<=${s.maxPricePerHour}`;
+  const ram = Math.max(s.minGpuRamGb, Number(minGpuRamGb) || 0);
+  const query = `num_gpus=1 verified=True rentable=True reliability>0.98 gpu_ram>=${ram} dph_total<=${s.maxPricePerHour}`;
   const list = await vastJson(["search", "offers", query, "-o", "dph_total", "--storage", String(disk), "--limit", "200"]);
   // the limit is checked again here: a query the server reads differently must not widen it
-  return (Array.isArray(list) ? list : []).filter((o) => o.dph_total <= s.maxPricePerHour && (!s.rtxOnly || /RTX/i.test(o.gpu_name))).map(offerView);
+  return (Array.isArray(list) ? list : []).filter((o) => o.dph_total <= s.maxPricePerHour && (!s.rtxOnly || /RTX/i.test(o.gpu_name))).map(offerView)
+    .filter((o) => (maxTrafficCostPerGb == null || (o.trafficCostPerGb != null && o.trafficCostPerGb <= Number(maxTrafficCostPerGb))) &&
+      (minDownMbps == null || (o.downMbps != null && o.downMbps >= Number(minDownMbps))));
 }
 
 // The search answers differ from call to call: an offer that is free can be missing from one of them.

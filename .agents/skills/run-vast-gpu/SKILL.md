@@ -52,6 +52,13 @@ For a comparison, time one frame locally: `blender -b scene.blend -f 1`.
 EEVEE needs the instance's graphics driver; the script stops if the frames are not drawn by the
 NVIDIA card. Godot is not supported on the instance; render it locally.
 
+## Running an Ollama model (e.g. qwen3.8:27b)
+Needs a 24 GB card: `offers --min-vram 24 --max-traffic-cost 0.01 --min-down 300` (traffic $/GB and speed; 18 GB of download can cost from cents to about $1 depending on the host; offers show `trafficCostPerGb` and `downMbps`), `request --offer <id> --disk 50 --reason "ollama qwen3.8:27b"`; the user approves.
+Then `ollama-up --instance <id> [--model qwen3.8:27b | hf.co/<owner>/<repo>:Q4_K_M]`: installs Ollama, pulls the model
+(about 18 GB, paid time), checks it runs on the GPU, opens a tunnel to `127.0.0.1:11435`. It destroys the instance if it
+fails. Tell the user how to use it (`$env:OLLAMA_HOST="127.0.0.1:11435"; ollama run <model>`) and the deadline. When the
+user is done: `ollama-down`. Public models only; never ask for a Hugging Face token in chat.
+
 ## Rules
 - `stop` is not enough: a stopped instance still bills its disk. Always destroy.
 - Every instance destroys itself at the deadline and its data is lost: download as you go.

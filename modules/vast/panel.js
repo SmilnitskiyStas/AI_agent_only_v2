@@ -55,6 +55,13 @@ function renderVast(v) {
     i.deadline ? new Date(i.deadline * 1000).toLocaleTimeString("uk-UA") : "—",
     i.ours ? btn("Знищити", () => confirm(`Знищити інстанс ${i.id}? Дані на ньому будуть втрачені.`) && vastAct("/api/vast/destroy", { id: i.id }, "Інстанс знищено"), true) : el("span", { className: "mut" }, "створений не системою"),
   ])));
+  const mine = (v.instances || []).filter((i) => i.ours);
+  if (mine.length) {
+    box.append(h("Ollama на GPU"), el("div", { className: "mut" }, "Ставить Ollama на наш інстанс, качає модель (кілька хвилин, оплачується) і відкриває тунель на цей комп'ютер. Модель: qwen3.8:27b або hf.co/автор/репозиторій:квант."));
+    box.append(el("div", { className: "grid" }, el("div", {}, el("label", { htmlFor: "vsModel" }, "Модель"), el("input", { id: "vsModel", type: "text", value: "qwen3.8:27b" })),
+      ...mine.map((i) => btn(`Підняти на ${i.id}`, () => confirm(`Поставити Ollama і модель на інстанс ${i.id}? Він тарифікується весь цей час.`) && vastAct("/api/vast/ollama-up", { id: i.id, model: $("vsModel").value }, "Ollama готова")))));
+    if (v.tunnel) box.append(el("div", {}, `Тунель відкритий: http://127.0.0.1:${v.tunnel.port} (інстанс ${v.tunnel.instance}). У PowerShell: `, el("code", {}, `$env:OLLAMA_HOST="127.0.0.1:${v.tunnel.port}"; ollama run qwen3.8:27b`), " ", btn("Зупинити і знищити", () => confirm("Закрити тунель і знищити інстанс?") && vastAct("/api/vast/ollama-down", { id: v.tunnel.instance }, "Тунель закрито, інстанс знищено"), true)));
+  }
   if (v.instances && v.instances.some((i) => i.ours)) box.append(el("div", { className: "bar" }, btn("Знищити всі наші", () => confirm("Знищити всі інстанси, створені системою? Дані на них будуть втрачені.") && vastAct("/api/vast/destroy-all", {}, "Інстанси знищено"), true)));
 }
 $("vastRefresh").onclick = () => { vastSay(""); loadVast(); };

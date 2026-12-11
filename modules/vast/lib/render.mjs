@@ -1,10 +1,10 @@
 // Render a Blender scene on a rented instance: upload, install Blender, render with the GPU, download,
 // verify, destroy. Frames come back in chunks, so a deadline or a failure loses one chunk at most. Works only on an instance of ours that the user has already approved.
-import { execFile } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import * as V from "./vast.mjs";
+import { run, tail } from "./ssh.mjs";
 
 export const BLENDER_VERSION = "5.3.0";
 const RELEASE = `https://download.blender.org/release/Blender${BLENDER_VERSION.split(".").slice(0, 2).join(".")}`;
@@ -96,15 +96,6 @@ elif engine.startswith("BLENDER_EEVEE"):
 else:
     raise RuntimeError("Engine %s is not supported on the rented GPU" % engine)
 `;
-
-const run = (envName, cmd, args, { cwd, timeout }) => new Promise((ok) => {
-  const fake = process.env[envName]; // tests
-  const [bin, argv] = fake ? [process.execPath, [fake, ...args]] : [cmd, args];
-  execFile(bin, argv, { cwd, timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024 },
-    (err, stdout, stderr) => ok({ ok: !err, out: String(stdout || ""), err: String(stderr || (err && err.message) || "") }));
-});
-
-const tail = (r) => `${r.out}\n${r.err}`.trim().split("\n").slice(-8).join("\n");
 
 export async function renderBlender({ instance, blend, frames, out, keep = false, resume = false, chunk = 100, connectMinutes = 10, retrySeconds = 10, log = () => {} }) {
   // everything that can be checked without the instance is checked first: a typo must not cost a relaunch
