@@ -11,7 +11,7 @@ import { connect } from "./ssh.mjs";
 export const OLLAMA_VERSION = "0.40.21"; // qwen3.8 needs >= 0.32.12
 export const DEFAULT_MODEL = "qwen3.8:27b";
 export const DEFAULT_PORT = 11435; // not 11434: a local Ollama usually owns that one
-const CONTEXT = 32768; // the model's default 256K context does not fit a 24 GB card
+const CONTEXT = 32768; // the model's default 256K context does not fit a 24 GB card; `--context` changes it
 
 // registry name (qwen3.8:27b, owner/name:tag) or a Hugging Face GGUF (hf.co/owner/repo:Q4_K_M)
 const MODEL = /^(hf\.co\/[\w.-]+\/[\w.-]+(:[\w.-]+)?|[a-z0-9][\w.-]*(\/[\w.-]+)?:[\w.-]+)$/i;
@@ -21,7 +21,7 @@ export function checkModel(model) {
   return String(model);
 }
 
-export const setupScript = (model) => `set -euo pipefail
+export const setupScript = (model, context = CONTEXT) => `set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 mkdir -p /root/job
 if ! command -v ollama >/dev/null 2>&1; then
@@ -31,7 +31,7 @@ if ! command -v ollama >/dev/null 2>&1; then
 fi
 command -v nvidia-smi >/dev/null 2>&1 || { echo "agsys: nvidia-smi not found"; exit 3; }
 if ! curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
-  OLLAMA_HOST=127.0.0.1:11434 OLLAMA_CONTEXT_LENGTH=${CONTEXT} OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 \\
+  OLLAMA_HOST=127.0.0.1:11434 OLLAMA_CONTEXT_LENGTH=${Number(context)} OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 \\
     nohup ollama serve >/var/log/ollama.log 2>&1 &
 fi
 for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1 && break; sleep 2; done
@@ -74,10 +74,12 @@ function openTunnel(conn, instance, port) {
 
 // --- start / stop ---
 
-export async function ollamaUp({ instance, model = DEFAULT_MODEL, port = DEFAULT_PORT, keepOnError = false, connectMinutes = 10, retrySeconds = 10, log = () => {} }) {
+export async function ollamaUp({ instance, model = DEFAULT_MODEL, port = DEFAULT_PORT, context = CONTEXT, keepOnError = false, connectMinutes = 10, retrySeconds = 10, log = () => {} }) {
   const name = checkModel(model);
   const localPort = Number(port);
   if (!Number.isInteger(localPort) || localPort < 1024 || localPort > 65535) throw new Error("port: від 1024 до 65535");
+  const ctx = Number(context);
+  if (!Number.isInteger(ctx) || ctx < 2048 || ctx > 262144) throw new Error("context: від 2048 до 262144 токенів");
   const started = Date.now();
   const conn = await connect(instance, { connectMinutes, retrySeconds, log });
   const job = mkdtempSync(join(tmpdir(), "agsys-ollama-"));
@@ -85,14 +87,14 @@ export async function ollamaUp({ instance, model = DEFAULT_MODEL, port = DEFAULT
   try {
     await conn.waitForSsh();
     log(`ставлю Ollama ${OLLAMA_VERSION} і качаю ${name} (кілька хвилин, оплачується)…`);
-    writeFileSync(join(job, "setup.sh"), setupScript(name));
+    writeFileSync(join(job, "setup.sh"), setupScript(name, ctx));
     await conn.must("передача файлів", conn.scp(["setup.sh", `${conn.host}:/root/job/`], job));
     const r = await conn.must("запуск Ollama", conn.ssh("bash /root/job/setup.sh"));
     const processor = /agsys: ollama ps: (.*)/.exec(r.out)?.[1]?.trim() || null;
     openTunnel(conn, instance, localPort);
     const seconds = Math.round((Date.now() - started) / 1000);
     return {
-      instance: conn.target.id, model: name, processor, setupSeconds: seconds,
+      instance: conn.target.id, model: name, context: ctx, processor, setupSeconds: seconds,
       endpoint: `http://127.0.0.1:${localPort}`, pricePerHour: conn.target.pricePerHour,
       deadline: new Date(conn.target.deadline * 1000).toISOString(),
       use: `$env:OLLAMA_HOST="127.0.0.1:${localPort}"; ollama run ${name}`,

@@ -1,0 +1,1 @@
+Implement parseDuration in parse-duration.mjs following README.md. Run 'node --test' until all tests pass, then reply with one sentence.

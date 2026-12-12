@@ -11,6 +11,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 ## Unreleased
 
 - Vast.ai: `ollama-up` / `ollama-down` run an Ollama model (default `qwen3.8:27b`, or a public `hf.co/<owner>/<repo>:<quant>` GGUF) on an approved instance and open an SSH tunnel to `127.0.0.1:11435`; `offers --min-vram`, `--max-traffic-cost` ($/GB) and `--min-down` (Mbps) filter one search; offers show `downMbps` and `trafficCostPerGb`. Panel block «Ollama на GPU». Verified with a paid run on 2026-12-11: RTX 3090, setup 225 s, 53 tokens/s warm, cost $0.10 (GPU $0.04, download 19.7 GB $0.05).
+- Vast.ai: `ollama-up --context <tokens>` sets the model context (default 32768; Claude Code needs more, the benchmark used 65536). Benchmark of three models as a coding agent: `docs/experiments/ollama-agent-bench/`.
 
 ## 2.19.0
 
