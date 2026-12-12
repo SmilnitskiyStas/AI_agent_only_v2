@@ -5,7 +5,7 @@
 //   node scripts/vast.mjs status | offers [--disk 20] [--min-vram 24] [--max-traffic-cost $/GB] [--min-down Mbps] | instances | requests
 //   node scripts/vast.mjs request --offer <id> [--image <name:tag>] [--disk 20] [--reason "..."]
 //   node scripts/vast.mjs render --instance <id> --blend <scene.blend> --frames 1..24 --out <empty dir> [--keep] [--resume] [--chunk 100]
-//   node scripts/vast.mjs ollama-up --instance <id> [--model qwen3.8:27b | hf.co/<owner>/<repo>:Q4_K_M] [--port 11435] [--keep]
+//   node scripts/vast.mjs ollama-up --instance <id> [--model qwen3.8:27b | hf.co/<owner>/<repo>:Q4_K_M] [--port 11435] [--context 32768] [--keep]
 //   node scripts/vast.mjs ollama-down [--instance <id>] | tunnel
 //   node scripts/vast.mjs destroy <instance-id> | destroy-all
 import * as V from "./lib/vast.mjs";
@@ -22,7 +22,7 @@ const commands = {
   requests: () => V.listRequests(),
   request: async () => ({ ...(await V.createRequest({ offer: opt("offer"), image: opt("image"), disk: opt("disk") || 20, reason: opt("reason") })), next: "Waiting: the user approves it in the Agent System app (Vast.ai)." }),
   render: () => renderBlender({ instance: opt("instance"), blend: opt("blend"), frames: opt("frames"), out: opt("out"), keep: args.includes("--keep"), resume: args.includes("--resume"), chunk: opt("chunk") || 100, log: (m) => console.error(m) }),
-  "ollama-up": () => ollamaUp({ instance: opt("instance"), model: opt("model"), port: opt("port"), keepOnError: args.includes("--keep"), log: (m) => console.error(m) }),
+  "ollama-up": () => ollamaUp({ instance: opt("instance"), model: opt("model"), port: opt("port"), context: opt("context") || undefined, keepOnError: args.includes("--keep"), log: (m) => console.error(m) }),
   "ollama-down": () => ollamaDown({ instance: opt("instance") }),
   tunnel: () => tunnelStatus() || { open: false },
   destroy: () => V.destroyInstance(args[0]),

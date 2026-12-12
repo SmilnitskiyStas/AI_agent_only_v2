@@ -1,0 +1,12 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { TtlCache } from "./ttl-cache.mjs";
+const mk = (o = {}) => { let t = 0; const c = new TtlCache({ ttlMs: 100, maxSize: 2, now: () => t, ...o }); return { c, tick: (n) => { t += n; } }; };
+test("ttl counts from set, not from get", () => { const { c, tick } = mk(); c.set("a", 1); tick(60); assert.equal(c.get("a"), 1); tick(50); assert.equal(c.get("a"), undefined); });
+test("size ignores expired", () => { const { c, tick } = mk({ maxSize: 5 }); c.set("a", 1); tick(60); c.set("b", 2); tick(50); assert.equal(c.size, 1); });
+test("lru eviction uses get recency", () => { const { c } = mk(); c.set("a", 1); c.set("b", 2); c.get("a"); c.set("c", 3); assert.equal(c.get("b"), undefined); assert.equal(c.get("a"), 1); assert.equal(c.get("c"), 3); });
+test("expired entries are dropped before evicting a live one", () => { const { c, tick } = mk(); c.set("a", 1); tick(60); c.set("b", 2); tick(50); c.set("c", 3); assert.equal(c.get("b"), 2); assert.equal(c.get("c"), 3); });
+test("re-set never evicts and refreshes expiry", () => { const { c, tick } = mk(); c.set("a", 1); c.set("b", 2); tick(60); c.set("a", 9); tick(60); assert.equal(c.get("a"), 9); assert.equal(c.get("b"), undefined); });
+test("constructor validation", () => { assert.throws(() => new TtlCache({ ttlMs: 0, maxSize: 1 }), RangeError); assert.throws(() => new TtlCache({ ttlMs: 1, maxSize: 0 }), RangeError); });
+test("getOrSet shares one loader call", async () => { const { c } = mk(); let n = 0; const loader = async () => { n++; await new Promise((r) => setTimeout(r, 20)); return "v"; }; const r = await Promise.all([c.getOrSet("k", loader), c.getOrSet("k", loader), c.getOrSet("k", loader)]); assert.deepEqual(r, ["v", "v", "v"]); assert.equal(n, 1); assert.equal(await c.getOrSet("k", loader), "v"); assert.equal(n, 1); });
+test("getOrSet failure is not cached and can be retried", async () => { const { c } = mk(); let n = 0; const bad = async () => { n++; await new Promise((r) => setTimeout(r, 10)); throw new Error("boom"); }; const res = await Promise.allSettled([c.getOrSet("k", bad), c.getOrSet("k", bad)]); assert.ok(res.every((x) => x.status === "rejected" && x.reason.message === "boom")); assert.equal(n, 1); assert.equal(await c.getOrSet("k", async () => "ok"), "ok"); });

@@ -1,0 +1,1 @@
+Implement the TtlCache class in ttl-cache.mjs exactly as README.md specifies. There are no tests yet: write your own tests in cache.test.mjs (node:test) covering the rules in the README, run them with 'node --test', and make them pass. Reply with one sentence when done.

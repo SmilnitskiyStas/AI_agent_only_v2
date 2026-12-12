@@ -246,6 +246,8 @@ test("a failed ollama-up destroys the instance; a bad model touches nothing", as
   assert.equal(destroyedCalls(), 1);
   reset({ instances: ours() });
   await assert.rejects(O.ollamaUp({ instance: 900, model: "x; rm -rf /" }), /model/);
+  await assert.rejects(O.ollamaUp({ instance: 900, context: "64k" }), /context/);
+  assert.match(O.setupScript("qwen3.8:27b", 65536), /OLLAMA_CONTEXT_LENGTH=65536/);
   assert.equal(destroyedCalls(), 0);
 });
 

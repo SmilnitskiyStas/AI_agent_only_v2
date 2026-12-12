@@ -1,0 +1,7 @@
+Extend cli.mjs:
+1. `--json` prints the (filtered) todos as a JSON array on stdout instead of the text lines.
+2. `--status <open|done>` shows only todos with that status; any other value prints `invalid status: <value>` to stderr and exits with code 2.
+3. The flags can be combined and given in any order.
+4. Update README.md so its Usage section documents both flags.
+5. Add tests in a new file cli.test.mjs (node:test, spawn the CLI with child_process) covering the new behaviour, and make them pass with 'node --test'.
+Reply with one sentence when done.
