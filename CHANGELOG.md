@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.20.0
 
 - Codex economy mode: its own start protocol (`workflow/rules/start-protocol-codex.md`) — the main chat does the work, subagents only for large parts, QA once per stage, no polling, `activeContext.md` updated after each feature.
 
