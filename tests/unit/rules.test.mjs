@@ -112,3 +112,19 @@ test("start-protocol: injected by the session-context hook and synced into CLAUD
   assert.ok(!off.stdout.includes("start protocol"));
   rmSync(d, { recursive: true, force: true });
 });
+
+test("start-protocol-codex: short economy variant for AGENTS.md and the Codex hook", () => {
+  const rule = ruleText("start-protocol-codex");
+  for (const must of ["## Rule: start protocol", "activeContext.md", "lessons.md", "qa-engineer", "model-budget", "do not ask", "economy"]) assert.ok(rule.toLowerCase().includes(must.toLowerCase()), must);
+  assert.ok(rule.length < 1600, `rule is ${rule.length} chars`);
+  const d = mkdtempSync(join(tmpdir(), "spc-"));
+  assert.equal(node([join(ROOT, "scripts/vendor-into.mjs"), d]).status, 0);
+  const blocks = "<!-- start-protocol:start -->\nold\n<!-- start-protocol:end -->\n";
+  writeFileSync(join(d, "AGENTS.md"), blocks);
+  writeFileSync(join(d, "CLAUDE.md"), blocks);
+  assert.equal(node([join(d, ".agent-system/scripts/sync-agents.mjs"), "--project", d]).status, 0);
+  assert.match(readFileSync(join(d, "AGENTS.md"), "utf8"), /economy mode/);
+  assert.doesNotMatch(readFileSync(join(d, "CLAUDE.md"), "utf8"), /economy mode/);
+  const hook = spawnSync(process.execPath, [join(d, ".codex/hooks/session-context.mjs")], { input: JSON.stringify({ cwd: d }), encoding: "utf8" });
+  assert.match(JSON.parse(hook.stdout).hookSpecificOutput.additionalContext, /economy mode/);
+});

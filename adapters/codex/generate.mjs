@@ -169,7 +169,9 @@ export function syncRuleBlocks({ check }) {
       const mk = `<!-- ${id}:start -->`, ek = `<!-- ${id}:end -->`;
       const from = cur.indexOf(mk), to = cur.indexOf(ek, from);
       if (from < 0 || to < 0) continue;
-      const next = `${cur.slice(0, from)}${mk}${NL}${ruleText(id)}${NL}${cur.slice(to)}`;
+      // Codex reads AGENTS.md: it gets the economy variant of the start protocol
+      const rule = id === "start-protocol" && fileLabel === "AGENTS.md" ? "start-protocol-codex" : id;
+      const next = `${cur.slice(0, from)}${mk}${NL}${ruleText(rule)}${NL}${cur.slice(to)}`;
       if (next !== cur) {
         drift++;
         changes.push(`update ${fileLabel} ${id} block`);

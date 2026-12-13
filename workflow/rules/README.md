@@ -16,3 +16,4 @@ before and after.
 
 - `model-budget` — cost ladder for model/effort choice (Codex orchestrator). Delivered through the `AGENTS.md` `model-budget` marker block, not `include_rules`.
 - `start-protocol` — what to do at the start of every session/branch/worktree: read the active context and project docs, classify the task, delegate non-trivial work to named roster agents, finish with QA/review. Delivered two ways: injected by the `session-context` hook at every session start (off: `start_protocol: off` in `.ai/hooks.config.yaml`), and synced into the `<!-- start-protocol:start/end -->` marker block of `CLAUDE.md` / `AGENTS.md` (opt-in by adding the markers; the same markers work for `model-budget`).
+- `start-protocol-codex` — the Codex economy variant of `start-protocol` (own work by default, few subagents, no polling, short context); used for `AGENTS.md` and the Codex `session-context` hook.

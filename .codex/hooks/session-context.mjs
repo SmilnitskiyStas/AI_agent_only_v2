@@ -34,7 +34,8 @@ function readProtocol(cwd) {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const base of [join(here, "..", ".."), join(cwd, ".agent-system"), cwd]) {
     try {
-      const f = join(base, "workflow", "rules", "start-protocol.md");
+      // the hook copied to .codex/hooks/ injects the Codex economy variant
+      const f = join(base, "workflow", "rules", /[\\/]\.codex[\\/]/.test(here) ? "start-protocol-codex.md" : "start-protocol.md");
       if (existsSync(f)) return readFileSync(f, "utf8").replace(/\r\n/g, "\n").trim();
     } catch {
       // try the next candidate
