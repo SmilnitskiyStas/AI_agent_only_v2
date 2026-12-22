@@ -8,3 +8,4 @@ At the first message of every session, branch or worktree (and after `/clear`) �
 4. Before reporting done, run `qa-engineer`, and `review-orchestrator` for risky changes.
 5. Pick the cheapest model/effort that works (rule `model-budget`); do not ask the user whether to use agents — this is the default.
 6. Learn from mistakes: when the user points out an error, or a command/tool fails and you then fix it, append ONE line to `.ai/lessons.md` before moving on: `- <symptom> → <rule that prevents it>`. No duplicates, ≤30 lines; a repeated mistake → sharpen its line and move it first.
+7. Non-trivial task and no `.ai/plugins.md` → skill `recommend-plugins`: ask the user once which plugins to install; never install without a yes.

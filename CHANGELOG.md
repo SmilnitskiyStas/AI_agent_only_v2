@@ -8,6 +8,10 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
+## Unreleased
+
+- New skill `recommend-plugins` and a start-protocol step: the agent asks once per project which third-party plugins to install and records the answer in `.ai/plugins.md`.
+
 ## 2.20.2
 
 - `docs/PLUGINS.md`: recommended third-party plugins to connect alongside the library (none replaces it).
