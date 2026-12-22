@@ -15,6 +15,7 @@ Codex CLI (і в майбутніх runtime) без переписування �
 | Програма Agent System, нові проєкти, ролі, власні агенти, релізи | [docs/APP.md](docs/APP.md) |
 | Оренда GPU на Vast.ai | [modules/vast/README.md](modules/vast/README.md) |
 | Правила додавання нової можливості | [docs/RULES.md](docs/RULES.md) |
+| Які сторонні плагіни підключати поруч | [docs/PLUGINS.md](docs/PLUGINS.md) |
 | План упорядкування та Obsidian | [docs/SYSTEM_PLAN_UA.md](docs/SYSTEM_PLAN_UA.md) |
 | Зміни по версіях | [CHANGELOG.md](CHANGELOG.md) |
 | Перехід з v1 | [MIGRATION.md](MIGRATION.md), [docs/history/](docs/history/) |
