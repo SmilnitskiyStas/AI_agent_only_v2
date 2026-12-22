@@ -8,7 +8,7 @@ here (checked by `doctor`) and a git tag `v<version>`.
 - **minor** — new agents, skills, hooks, scripts or policies; generated output changes.
 - **patch** — fixes that do not change what a consuming project must do.
 
-## Unreleased
+## 2.20.1
 
 - Claude models: the tier aliases now mean Haiku 5.5 / Sonnet 5.6 / Opus 5.6 / Fable 5.2. Opus and Sonnet 5.6 need Claude Code >= 2.1.354 (`claude update`); `doctor` warns on an older CLI.
 - Claude `frontier` effort is `high` (was `xhigh`).
