@@ -2,15 +2,16 @@
 # The ONLY place a Claude model name appears. Change here without touching any agent.
 # Values: family aliases (sonnet | opus | haiku | fable), a full model id, or `inherit`.
 #
-# Verified against the Claude Code docs on 2026-10-31 (aliases resolve to the newest
+# Verified against the Claude Code docs on 2026-12-22 (aliases resolve to the newest
 # model of the family and float over time):
 #   haiku -> Haiku 5.5   (needs Claude Code >= 2.1.293)
-#   sonnet -> Sonnet 5.5 (needs >= 2.1.284)
-#   opus -> Opus 5.5     (needs >= 2.1.280)
-#   fable -> Fable 5.1   (needs >= 2.1.257) — hardest / longest-running work; on some
+#   sonnet -> Sonnet 5.6 (needs >= 2.1.354)
+#   opus -> Opus 5.6     (needs >= 2.1.354)
+#   fable -> Fable 5.2   (needs >= 2.1.321) — hardest / longest-running work; on some
 #                          plans billed against usage credits.
-# To PIN a version instead of floating, use the full id, e.g. claude-opus-5-5,
-# claude-haiku-5-5, claude-fable-5-1.
+# An older Claude Code resolves the aliases to older models; `doctor` warns below 2.1.354.
+# To PIN a version instead of floating, use the full id, e.g. claude-opus-5-6,
+# claude-haiku-5-5, claude-fable-5-2.
 
 tiers:
   cheap: haiku
@@ -19,13 +20,13 @@ tiers:
   frontier: fable        # optional tier — no agent defaults to it; used by escalation only
 
 # Per-tier effort -> emitted as the subagent `effort:` field.
-# Levels on all 5.x models: low | medium | high | xhigh | max. Default on 5.5 models is
-# medium. Do not set `max` for a whole tier — pass it per task.
+# Levels on all 5.x models: low | medium | high | xhigh | max. Default on 5.5 and newer models
+# is medium. Fable 5.2: start at high, gains above it are uneven. Do not set `max` for a whole tier — pass it per task.
 effort:
   cheap: low
   standard: medium
   reasoning: high
-  frontier: xhigh
+  frontier: high
 
 # If the project runs Claude Code against a non-Anthropic model (e.g. a local model via
 # settings.json `model:`), tier resolution still works — the generated `model:` line is

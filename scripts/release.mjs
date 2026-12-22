@@ -78,7 +78,7 @@ function main() {
   run("unit tests", ["--test", "tests/unit/*.test.mjs"]);
 
   git("add", "-A");
-  git("commit", "-q", "-m", `release: v${next}\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`);
+  git("commit", "-q", "-m", `release: v${next}\n\nCo-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>`);
   git("tag", "-a", `v${next}`, "-m", `agent-system ${next}`);
   console.log(`✓ committed and tagged v${next}`);
   console.log("after the push run: node scripts/release-assets.mjs — a latest release without the update files stops app updates");

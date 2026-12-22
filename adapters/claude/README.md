@@ -32,7 +32,7 @@ Run `node scripts/sync-agents.mjs` (or `--check` in CI). Generated files carry a
 
 ## model-map.yaml
 
-The only place a Claude model name appears. Verified valid for `claude` 2.1.197.
+The only place a Claude model name appears. Verified for `claude` 2.1.354 (2026-12-22).
 See `../COMPATIBILITY.md` for the tier table.
 
 ## Hooks

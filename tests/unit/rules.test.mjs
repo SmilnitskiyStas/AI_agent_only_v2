@@ -57,6 +57,12 @@ test("runtime_hints.effort overrides the tier effort in both runtimes; other age
   assert.match(rd(".claude/agents/security-reviewer.md"), /^effort: high$/m);
 });
 
+test("claude model map: aliases per tier, frontier effort is high", () => {
+  const mm = readFileSync(join(ROOT, "adapters/claude/model-map.yaml"), "utf8");
+  assert.match(mm, /frontier: fable/);
+  assert.match(mm, /frontier: high/);
+});
+
 test("model-budget: frontier is not xhigh on Codex, and the AGENTS.md block is synced between markers", () => {
   const mm = readFileSync(join(ROOT, "adapters/codex/model-map.yaml"), "utf8");
   assert.match(mm, /frontier: medium/);

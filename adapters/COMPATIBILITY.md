@@ -4,13 +4,14 @@ What each runtime supports for the v2 agent system, from **verified** behavior �
 assumptions (spec §8). Re-verify on a runtime upgrade.
 
 **Verified:** 2026-08-28 · Claude Code `2.1.197` · Codex CLI `codex-cli 0.144.1` · Node 22.16.
+Model tiers re-verified separately: Claude 2026-12-22 (docs), Codex 2026-11-20 (`codex-cli 0.171.0`).
 
 | Capability | Claude Code | Codex CLI | Fallback when absent |
 |---|---|---|---|
 | Native named subagents (files) | yes — `.claude/agents/<id>.md` (YAML frontmatter) | yes — `.codex/agents/<id>.toml` + `~/.codex/agents/`; feature `multi_agent` = stable | instruction routing in the root instructions file |
 | Automatic delegation from a description | yes | yes (instruction-based / explicit; proactive on higher tiers) | the orchestrator picks per the Agent→Task table |
 | Per-agent model | yes — `model:` (`sonnet\|opus\|haiku\|fable\|inherit\|<id>`) | yes — `model` + `model_reasoning_effort` (`low\|medium\|high`) | model-tier recommendation in the body |
-| Per-agent effort / reasoning | yes — `effort:` (`low\|medium\|high\|max`) | yes — `model_reasoning_effort` | omit; use the tier default |
+| Per-agent effort / reasoning | yes — `effort:` (`low\|medium\|high\|xhigh\|max`) | yes — `model_reasoning_effort` | omit; use the tier default |
 | Agent-local tool restriction | yes — `tools:` / `disallowedTools:` | yes — `sandbox_mode` (`read-only\|workspace-write\|danger-full-access`) | project permission settings |
 | Read-only agents | yes — `disallowedTools: Write, Edit` | yes — `sandbox_mode: read-only` | body guardrail only |
 | Nested / parallel subagents | yes — depth 3 (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`) | yes — `[agents] max_concurrent_threads_per_session` (default ~6) | sequential DAG execution |
@@ -27,16 +28,15 @@ assumptions (spec §8). Re-verify on a runtime upgrade.
 
 Resolved only in `adapters/<runtime>/model-map.yaml`. Current values:
 
-| Tier | Claude (`claude` 2.1.197) | Codex (`codex` 0.144.1) |
+| Tier | Claude (`claude` >= 2.1.354) | Codex (`codex` >= 0.171.0) |
 |---|---|---|
-| `cheap` | `haiku`, effort `low` | `gpt-5.6-luna`, reasoning `low` |
-| `standard` | `sonnet`, effort `medium` | `gpt-5.6-terra`, reasoning `medium` |
-| `reasoning` | `opus`, effort `high` | `gpt-5.6-sol`, reasoning `high` |
+| `cheap` | `haiku` (Haiku 5.5), effort `low` | `gpt-6-luna`, reasoning `low` |
+| `standard` | `sonnet` (Sonnet 5.6), effort `medium` | `gpt-6.2-sol`, reasoning `medium` |
+| `reasoning` | `opus` (Opus 5.6), effort `high` | `gpt-6.2-sol`, reasoning `high` |
+| `frontier` | `fable` (Fable 5.2), effort `high` | `gpt-6.2-astra`, reasoning `medium` |
 
-Codex model ids from `~/.codex/models_cache.json`: `gpt-5.6-sol`, `gpt-5.6-terra`,
-`gpt-5.6-luna`, `gpt-5.5`, `gpt-5.4`, `gpt-5.4-mini`. Codex model names change roughly per
-release (see `notice.model_migrations` in `~/.codex/config.toml`) — re-verify at Phase 6
-and on upgrades.
+Claude aliases float to the newest model of the family. Codex model names change roughly per
+release (see `notice.model_migrations` in `~/.codex/config.toml`) — re-verify on upgrades.
 
 ## Known gaps / degradations
 
